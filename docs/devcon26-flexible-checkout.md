@@ -137,3 +137,10 @@ Returning from managed Paystack checkout offers a link to check the existing ref
 An order that cannot accept payment retains its request identity; the buyer is directed to check email or contact the organizer before starting again. The payment confirmation page hides Retry if its browser grant is absent and directs the buyer to their private ticket email. This does not infer that payment failed or authorize a new charge. The admission backend separately reconciles stored payment references.
 
 The missing-access state uses a centered, narrow layout on the existing cream background, with a fixed-size ticket-and-envelope illustration beside the heading on desktop and mobile. It displays the buyer-formatted reference as a support identifier and includes it in the contact-email subject; it is not proof of payment. Other confirmation states hide and clear these recovery details.
+
+
+## Referral coupons (2026-12-06)
+
+A live managed catalog explicitly advertising `accepts_coupon: true` enables the referral-code field. The website requests a server quote and fixes the number of named attendees to the quoted quantity. Every attendee needs a distinct email address; the purchaser remains the order contact and can also be an attendee. The order preview displays the original subtotal, discount, discounted ticket total, processing fee, and final amount. Changing or removing the code discards the quote; stale quote responses cannot apply.
+
+Initialization sends the referral code and named attendees without the ordinary cart. The server quote is checked against the catalog and the initialization response before Paystack is opened. A zero-total issued response shows confirmation directly without redirecting to Paystack. Retries of an unchanged request retain the same in-memory request key, and referral codes are not saved in browser storage or placed in URLs. Testing and older catalogs retain the standard checkout.

@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-06 — Referral coupon checkout
+
+- Add live, server-quoted referral checkout for fixed groups of named attendees, including discounted Paystack payments and direct confirmation of fully discounted tickets.
+
 ## 2026-11-10 — Update the DevCon26 attendance message
 
 - Show “people are coming. Are you?” with the live count and add a small wave to the badge-style counters.

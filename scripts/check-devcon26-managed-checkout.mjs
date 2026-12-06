@@ -68,6 +68,12 @@ class Element {
     this.children.push(...children.flatMap((child) => child.tagName === 'fragment' ? child.children : [child]));
   }
 
+  appendChild(child) {
+    this.children.push(child);
+
+    return child;
+  }
+
   replaceChildren(...children) {
     this.children = [];
     this.append(...children);
@@ -200,6 +206,89 @@ function checkoutFixture(handler) {
     },
   };
 }
+
+// Referral quotes are live-only and initialization uses the quoted amount and named attendees.
+for (const free of [false, true]) {
+  let attempts = 0;
+  const quoted = {
+    quantity: 2, discount_percent: free ? 100 : 50, base_amount_minor: 30000,
+    discount_amount_minor: free ? 30000 : 15000, ticket_amount_minor: free ? 0 : 15000,
+    processing_fee_minor: free ? 0 : 299, amount_minor: free ? 0 : 15299, currency: 'GHS',
+  };
+  const fixture = checkoutFixture((request) => {
+    if (!request.body) return response({ ...catalog('live', 7), accepts_coupon: true });
+    if (request.url.endsWith('/coupon/quote')) return response(quoted);
+    attempts += 1;
+    if (attempts === 1) return response({}, 503);
+    return response(free ? { outcome: 'issued', mode: 'live', quantity: 2, currency: 'GHS', ticket_amount_minor: 0, processing_fee_minor: 0, amount_minor: 0 }
+      : { ...initialized('live'), quantity: 2 });
+  });
+  await tick();
+  assert.equal(fixture.page.querySelector('[data-coupon-section]').hidden, false);
+  const code = fixture.page.querySelector('[data-coupon-code]');
+  code.value = 'ABCDEF-123456';
+  await fixture.page.querySelector('[data-coupon-apply]').fire('click');
+  assert.equal(fixture.page.querySelector('[data-total]').textContent, free ? 'GHS 0.00' : 'GHS 152.99');
+  const groups = fixture.page.querySelector('[data-allocation-list]').children;
+  for (let index = 0; index < groups.length; index += 1) {
+    const fields = groups[index].children;
+    fields[1].value = 'Attendee ' + index;
+    fields[2].value = 'attendee' + index + '@example.test';
+    await fields[1].fire('input');
+    await fields[2].fire('input');
+  }
+  await groups[0].children[3].fire('click');
+  assert.equal(fixture.page.querySelector('[data-name]').value, 'Attendee 0');
+  assert.equal(fixture.page.querySelector('[data-email]').value, 'attendee0@example.test');
+  groups[1].children[2].value = 'attendee0@example.test';
+  await groups[1].children[2].fire('input');
+  await fixture.next[0].fire('click');
+  assert.match(fixture.page.querySelector('[data-coupon-status]').textContent, /different valid email/);
+  assert.equal(fixture.requests.filter((request) => request.url.endsWith('/initialize')).length, 0);
+  groups[1].children[2].value = 'attendee1@example.test';
+  await groups[1].children[2].fire('input');
+  await fixture.review();
+  await fixture.form.fire('submit');
+  await fixture.form.fire('submit');
+  const initializations = fixture.requests.filter((request) => request.url.endsWith('/initialize'));
+  assert.equal(initializations.length, 2);
+  assert.equal(initializations[0].body.checkout_request_key, initializations[1].body.checkout_request_key);
+  assert.equal(initializations[1].body.coupon_code, code.value);
+  assert.equal(initializations[1].body.attendees.length, 2);
+  assert.equal('cart' in initializations[1].body, false);
+  assert.equal(fixture.assigned.length, free ? 0 : 1);
+  if (free) assert.equal(fixture.page.querySelector('[data-coupon-confirmation]').hidden, false);
+  assert.ok(!JSON.stringify([...fixture.storage]).includes(code.value));
+}
+
+let releaseQuote;
+const delayedQuote = new Promise((resolve) => { releaseQuote = resolve; });
+const staleQuote = checkoutFixture((request) => request.body ? delayedQuote : response({ ...catalog('live'), accepts_coupon: true }));
+await tick();
+const staleCode = staleQuote.page.querySelector('[data-coupon-code]');
+staleCode.value = 'first-code';
+const pendingQuote = staleQuote.page.querySelector('[data-coupon-apply]').fire('click');
+staleCode.value = 'changed-code';
+await staleCode.fire('input');
+releaseQuote(response({ quantity: 1, discount_percent: 100, base_amount_minor: 15000, discount_amount_minor: 15000, ticket_amount_minor: 0, processing_fee_minor: 0, amount_minor: 0, currency: 'GHS' }));
+await pendingQuote;
+assert.equal(staleQuote.page.querySelector('[data-discount-row]').hidden, true, 'A stale quote must not be applied');
+assert.equal(staleQuote.page.querySelector('[data-quantity]').disabled, false);
+
+const removedCoupon = checkoutFixture((request) => request.body
+  ? response({ quantity: 1, discount_percent: 100, base_amount_minor: 15000, discount_amount_minor: 15000, ticket_amount_minor: 0, processing_fee_minor: 0, amount_minor: 0, currency: 'GHS' })
+  : response({ ...catalog('live'), accepts_coupon: true }));
+await tick();
+removedCoupon.page.querySelector('[data-coupon-code]').value = 'example';
+await removedCoupon.page.querySelector('[data-coupon-apply]').fire('click');
+await removedCoupon.page.querySelector('[data-coupon-remove]').fire('click');
+assert.equal(removedCoupon.page.querySelector('[data-quantity]').disabled, false);
+assert.equal(removedCoupon.page.querySelector('[data-discount-row]').hidden, true);
+assert.equal(removedCoupon.page.querySelector('[data-total]').textContent, 'GHS 152.99');
+
+const testCoupon = checkoutFixture(() => response({ ...catalog('test'), accepts_coupon: true }));
+await tick();
+assert.equal(testCoupon.page.querySelector('[data-coupon-section]').hidden, true);
 
 for (const mode of ['test', 'live']) {
   const fixture = checkoutFixture((request) => response(request.body ? initialized(mode) : catalog(mode, 7)));

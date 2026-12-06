@@ -29,6 +29,11 @@ const apiOrigin = import.meta.env.PUBLIC_DEVCON26_API_ORIGIN || 'https://em.devc
         <button class="retry-action" data-retry type="button" hidden>Check availability again</button>
       </section>
 
+      <section class="checkout-card" data-coupon-confirmation role="status" tabindex="-1" hidden>
+        <h2>Registration confirmed</h2>
+        <p>Your tickets have been issued for the attendees named in this order.</p>
+      </section>
+
       <div class="checkout-layout" data-checkout-layout hidden>
 
 
@@ -71,9 +76,18 @@ const apiOrigin = import.meta.env.PUBLIC_DEVCON26_API_ORIGIN || 'https://em.devc
             </div>
             </div>
             <section class="form-section ticket-section" data-checkout-step="0" aria-labelledby="allocation-heading">
+              <div class="coupon-field" data-coupon-section hidden>
+                <label for="coupon-code">Referral code</label>
+                <div class="coupon-controls">
+                  <input id="coupon-code" data-coupon-code type="text" autocomplete="off" maxlength="100" />
+                  <button type="button" data-coupon-apply>Apply</button>
+                  <button type="button" data-coupon-remove hidden>Remove</button>
+                </div>
+                <p data-coupon-status role="status" aria-live="polite"></p>
+              </div>
               <div class="allocation-heading">
                 <h3 id="allocation-heading">Who are they for?</h3>
-                <p>Choose how you’d like to use each ticket.</p>
+                <p data-allocation-description>Choose how you’d like to use each ticket.</p>
               </div>
               <div class="allocation-list" data-allocation-list aria-labelledby="allocation-heading"></div>
               <p class="visually-hidden" data-ticket-announcement role="status"></p>
@@ -161,6 +175,8 @@ const apiOrigin = import.meta.env.PUBLIC_DEVCON26_API_ORIGIN || 'https://em.devc
               <div><dt>Tickets</dt><dd data-summary-quantity>1</dd></div>
               <div><dt>Price per ticket</dt><dd data-unit-price>Confirming…</dd></div>
               <div><dt>Ticket subtotal</dt><dd data-subtotal>—</dd></div>
+              <div data-discount-row hidden><dt>Discount</dt><dd data-discount>—</dd></div>
+              <div data-net-row hidden><dt>Ticket total after discount</dt><dd data-net>—</dd></div>
               <div><dt>Processing fee</dt><dd data-processing-fee>—</dd></div>
               <div class="summary-total"><dt>Total payable</dt><dd data-total>—</dd></div>
             </dl>
@@ -191,6 +207,15 @@ const apiOrigin = import.meta.env.PUBLIC_DEVCON26_API_ORIGIN || 'https://em.devc
 </script>
 
 <style>
+  .coupon-field { margin-bottom: 24px; }
+  .coupon-field label { display: block; font-weight: 700; margin-bottom: 8px; }
+  .coupon-controls { display: flex; gap: 8px; flex-wrap: wrap; }
+  .coupon-controls input { flex: 1 1 160px; min-width: 0; }
+  .coupon-controls button { padding: 10px 16px; border: 1px solid #1c1c1c; border-radius: 8px; background: white; font-weight: 700; cursor: pointer; }
+  .coupon-field p { margin-top: 8px; }
+  .referral-attendee { display: grid; gap: 8px; margin-bottom: 16px; }
+  .referral-attendee input { width: 100%; }
+
   .existing-checkout-link {
     color: var(--pink);
     font-weight: 700;

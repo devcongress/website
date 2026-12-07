@@ -29,9 +29,13 @@ const apiOrigin = import.meta.env.PUBLIC_DEVCON26_API_ORIGIN || 'https://em.devc
         <button class="retry-action" data-retry type="button" hidden>Check availability again</button>
       </section>
 
-      <section class="checkout-card" data-coupon-confirmation role="status" tabindex="-1" hidden>
+      <section class="checkout-card coupon-confirmation-card" data-coupon-confirmation role="status" tabindex="-1" hidden>
+        <p class="eyebrow">DevCon26 / Confirmed</p>
         <h2>Registration confirmed</h2>
-        <p>Your tickets have been issued for the attendees named in this order.</p>
+        <p>Your tickets have been issued for the attendees named in this order. Confirmation emails are on the way.</p>
+        <div class="coupon-confirmation-actions">
+          <a class="primary-action" href="/devcon26/">Back to DevCon26 <span aria-hidden="true">→</span></a>
+        </div>
       </section>
 
       <div class="checkout-layout" data-checkout-layout hidden>
@@ -231,7 +235,7 @@ const apiOrigin = import.meta.env.PUBLIC_DEVCON26_API_ORIGIN || 'https://em.devc
 
 <style>
   .coupon-field {
-    margin: 18px 0 0;
+    margin: 18px 0 24px;
   }
 
   .coupon-toggle {
@@ -348,30 +352,6 @@ const apiOrigin = import.meta.env.PUBLIC_DEVCON26_API_ORIGIN || 'https://em.devc
   .coupon-status[data-tone="error"] {
     color: #b42318;
     font-weight: 600;
-  }
-
-  .referral-attendee {
-    display: grid;
-    gap: 8px;
-    margin-bottom: 16px;
-  }
-
-  .referral-attendee input {
-    width: 100%;
-    min-height: 48px;
-    border: 1px solid var(--checkout-border, #d8d4ca);
-    border-radius: 8px;
-    padding: 12px;
-    background: #fff;
-    color: var(--checkout-ink, #1c1c1c);
-    font-size: 1rem;
-    line-height: 1.4;
-  }
-
-  .referral-attendee input:focus {
-    outline: none;
-    border-color: #e8117f;
-    box-shadow: 0 0 0 3px rgb(232 17 127 / 12%);
   }
 
   @media (hover: hover) and (pointer: fine) {

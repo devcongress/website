@@ -483,6 +483,7 @@ export function initializeFlexibleCheckout(page: HTMLElement): void {
         self.disabled = liveBusy;
         self.addEventListener('click', () => {
           if (!attendee.name.trim() || !attendee.email.trim() || !attendeeEmail.checkValidity()) {
+            couponStatus.dataset.tone = 'error';
             couponStatus.textContent = 'Enter this attendee’s name and email first.';
             (attendee.name.trim() ? attendeeEmail : attendeeName).focus();
             return;
@@ -491,6 +492,7 @@ export function initializeFlexibleCheckout(page: HTMLElement): void {
           name.value = attendee.name.trim();
           email.value = attendee.email.trim();
           invalidateLiveRequest();
+          couponStatus.dataset.tone = 'success';
           couponStatus.textContent = name.value + ' is the order contact.';
         });
         group.appendChild(legend);

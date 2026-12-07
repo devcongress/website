@@ -29,6 +29,15 @@ const apiOrigin = import.meta.env.PUBLIC_DEVCON26_API_ORIGIN || 'https://em.devc
         <button class="retry-action" data-retry type="button" hidden>Check availability again</button>
       </section>
 
+      <section class="checkout-card coupon-confirmation-card" data-coupon-confirmation role="status" tabindex="-1" hidden>
+        <p class="eyebrow">DevCon26 / Confirmed</p>
+        <h2>Registration confirmed</h2>
+        <p>Your tickets have been issued for the attendees named in this order. Confirmation emails are on the way.</p>
+        <div class="coupon-confirmation-actions">
+          <a class="primary-action" href="/devcon26/">Back to DevCon26 <span aria-hidden="true">→</span></a>
+        </div>
+      </section>
+
       <div class="checkout-layout" data-checkout-layout hidden>
 
 
@@ -71,9 +80,41 @@ const apiOrigin = import.meta.env.PUBLIC_DEVCON26_API_ORIGIN || 'https://em.devc
             </div>
             </div>
             <section class="form-section ticket-section" data-checkout-step="0" aria-labelledby="allocation-heading">
+              <div class="coupon-field" data-coupon-section hidden>
+                <button
+                  type="button"
+                  class="coupon-toggle"
+                  data-coupon-toggle
+                  aria-expanded="false"
+                  aria-controls="coupon-panel"
+                >
+                  Have a referral code?
+                </button>
+                <div id="coupon-panel" class="coupon-panel" data-coupon-panel hidden>
+                  <div class="coupon-panel-header">
+                    <label for="coupon-code">Referral code</label>
+                    <button type="button" class="coupon-cancel" data-coupon-cancel>Cancel</button>
+                  </div>
+                  <div class="coupon-controls">
+                    <input
+                      id="coupon-code"
+                      data-coupon-code
+                      type="text"
+                      autocomplete="off"
+                      autocapitalize="characters"
+                      spellcheck="false"
+                      maxlength="100"
+                      placeholder="Enter referral code"
+                    />
+                    <button type="button" class="coupon-apply" data-coupon-apply>Apply</button>
+                    <button type="button" class="coupon-remove" data-coupon-remove hidden>Remove</button>
+                  </div>
+                  <p class="coupon-status" data-coupon-status role="status" aria-live="polite"></p>
+                </div>
+              </div>
               <div class="allocation-heading">
                 <h3 id="allocation-heading">Who are they for?</h3>
-                <p>Choose how you’d like to use each ticket.</p>
+                <p data-allocation-description>Choose how you’d like to use each ticket.</p>
               </div>
               <div class="allocation-list" data-allocation-list aria-labelledby="allocation-heading"></div>
               <p class="visually-hidden" data-ticket-announcement role="status"></p>
@@ -161,6 +202,8 @@ const apiOrigin = import.meta.env.PUBLIC_DEVCON26_API_ORIGIN || 'https://em.devc
               <div><dt>Tickets</dt><dd data-summary-quantity>1</dd></div>
               <div><dt>Price per ticket</dt><dd data-unit-price>Confirming…</dd></div>
               <div><dt>Ticket subtotal</dt><dd data-subtotal>—</dd></div>
+              <div data-discount-row hidden><dt>Discount</dt><dd data-discount>—</dd></div>
+              <div data-net-row hidden><dt>Ticket total after discount</dt><dd data-net>—</dd></div>
               <div><dt>Processing fee</dt><dd data-processing-fee>—</dd></div>
               <div class="summary-total"><dt>Total payable</dt><dd data-total>—</dd></div>
             </dl>
@@ -191,6 +234,153 @@ const apiOrigin = import.meta.env.PUBLIC_DEVCON26_API_ORIGIN || 'https://em.devc
 </script>
 
 <style>
+  .coupon-field {
+    margin: 18px 0 24px;
+  }
+
+  .coupon-toggle {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 8px 14px;
+    border: 1px dashed var(--checkout-border, #d8d4ca);
+    border-radius: 8px;
+    background: transparent;
+    color: var(--checkout-action, #c90069);
+    font: inherit;
+    font-size: .9375rem;
+    font-weight: 600;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+
+  .coupon-panel {
+    padding: 16px;
+    border: 1px solid var(--checkout-border, #d8d4ca);
+    border-radius: 8px;
+    background: #faf9f6;
+  }
+
+  .coupon-panel-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 8px;
+  }
+
+  .coupon-panel-header label {
+    font-size: .875rem;
+    font-weight: 600;
+    color: var(--checkout-ink, #1c1c1c);
+  }
+
+  .coupon-cancel {
+    min-height: 36px;
+    padding: 4px 8px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--checkout-muted, #605c56);
+    font: inherit;
+    font-size: .875rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .coupon-controls {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .coupon-controls input {
+    flex: 1 1 180px;
+    min-width: 0;
+    min-height: 48px;
+    border: 1px solid var(--checkout-border, #d8d4ca);
+    border-radius: 8px;
+    padding: 12px;
+    background: #fff;
+    color: var(--checkout-ink, #1c1c1c);
+    font-size: 1rem;
+    line-height: 1.4;
+  }
+
+  .coupon-controls input[readonly] {
+    background: #f3f2ed;
+    color: #514b47;
+  }
+
+  .coupon-controls input:focus {
+    outline: none;
+    border-color: #e8117f;
+    box-shadow: 0 0 0 3px rgb(232 17 127 / 12%);
+  }
+
+  .coupon-apply,
+  .coupon-remove {
+    min-height: 48px;
+    padding: 0 18px;
+    border: 1px solid var(--checkout-border, #d8d4ca);
+    border-radius: 8px;
+    background: #fff;
+    color: var(--checkout-ink, #1c1c1c);
+    font: inherit;
+    font-size: .9375rem;
+    font-weight: 700;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+
+  .coupon-status {
+    margin-top: 8px;
+    font-size: .875rem;
+    line-height: 1.45;
+    color: var(--checkout-muted, #605c56);
+  }
+
+  .coupon-status:empty {
+    display: none;
+  }
+
+  .coupon-status[data-tone="success"] {
+    color: #176d43;
+    font-weight: 600;
+  }
+
+  .coupon-status[data-tone="error"] {
+    color: #b42318;
+    font-weight: 600;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .coupon-toggle:hover,
+    .coupon-apply:not(:disabled):hover,
+    .coupon-remove:not(:disabled):hover {
+      background: #f3f2ed;
+    }
+
+    .coupon-cancel:hover {
+      color: var(--checkout-ink, #1c1c1c);
+      background: #f0eeea;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .coupon-toggle,
+    .coupon-apply,
+    .coupon-remove {
+      transition: transform 120ms cubic-bezier(0.4, 0, 0.2, 1), background-color 150ms cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    .coupon-toggle:active,
+    .coupon-apply:not(:disabled):active,
+    .coupon-remove:not(:disabled):active {
+      transform: scale(0.97);
+    }
+  }
+
   .existing-checkout-link {
     color: var(--pink);
     font-weight: 700;

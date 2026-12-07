@@ -25,7 +25,20 @@ interface LiveCatalog {
   maxPerPayment: number;
   feeRateBasisPoints: number;
   provider: 'paystack';
+  acceptsCoupon: boolean;
 }
+
+interface CouponQuote {
+  quantity: number;
+  discount_percent: number;
+  base_amount_minor: number;
+  discount_amount_minor: number;
+  ticket_amount_minor: number;
+  processing_fee_minor: number;
+  amount_minor: number;
+  currency: 'GHS';
+}
+
 
 const ALLOCATION_CHOICES: AllocationChoice[] = [
   { kind: 'self', label: 'My ticket', description: 'Keep this place for yourself' },
@@ -67,7 +80,7 @@ async function api(origin: string, path: string, body?: Record<string, unknown>)
     });
     const payload: unknown = await response.json().catch(() => null);
 
-    if (!response.ok && path === MANAGED_PATH + '/initialize'
+    if (!response.ok && (path === MANAGED_PATH + '/initialize' || path === MANAGED_PATH + '/coupon/quote')
       && payload && typeof payload === 'object' && !Array.isArray(payload)) {
       if ('code' in payload && payload.code === 'checkout_settings_changed' && response.status === 409) {
         throw new CheckoutResponseError('Checkout settings changed.', 'checkout_settings_changed');
@@ -110,6 +123,7 @@ function liveCatalog(payload: Record<string, unknown>): LiveCatalog | null {
     maxPerPayment: flexible.max_per_payment as number,
     feeRateBasisPoints: flexible.fee_rate_basis_points as number,
     provider: 'paystack',
+    acceptsCoupon: payload.mode === 'live' && payload.accepts_coupon === true,
   };
 }
 
@@ -166,6 +180,20 @@ export function initializeFlexibleCheckout(page: HTMLElement): void {
   let challengeRendered = false;
   let origin: string;
   let catalog: LiveCatalog | null = null;
+  const couponSection = page.querySelector<HTMLElement>('[data-coupon-section]')!;
+  const couponToggle = page.querySelector<HTMLButtonElement>('[data-coupon-toggle]')!;
+  const couponPanel = page.querySelector<HTMLElement>('[data-coupon-panel]')!;
+  const couponCancel = page.querySelector<HTMLButtonElement>('[data-coupon-cancel]')!;
+  const couponCode = page.querySelector<HTMLInputElement>('[data-coupon-code]')!;
+  const couponApply = page.querySelector<HTMLButtonElement>('[data-coupon-apply]')!;
+  const couponRemove = page.querySelector<HTMLButtonElement>('[data-coupon-remove]')!;
+  const couponStatus = page.querySelector<HTMLElement>('[data-coupon-status]')!;
+  let quote: CouponQuote | null = null;
+  let appliedCode = '';
+  let attendees: { name: string; email: string }[] = [];
+  let quoteOperation = 0;
+  let quoteBusy = false;
+
   let allocations: Allocation[] = [{ kind: 'self' }];
   let liveBusy = false;
   let liveRequestKey: string | undefined;
@@ -203,7 +231,9 @@ export function initializeFlexibleCheckout(page: HTMLElement): void {
       items.push(email.value.trim() || 'Your email address');
     }
 
-    if (currentStep !== 1) {
+    if (currentStep !== 1 && quote) {
+      attendees.forEach((attendee, index) => items.push(`Attendee ${index + 1} · ${attendee.name || 'Name needed'}`));
+    } else if (currentStep !== 1) {
       const communityCount = allocations.filter((allocation) => allocation.kind === 'community_managed').length;
 
       if (communityCount) items.push(`Community · ${communityCount} ${communityCount === 1 ? 'ticket' : 'tickets'}`);
@@ -220,7 +250,9 @@ export function initializeFlexibleCheckout(page: HTMLElement): void {
     }
 
     page.querySelector<HTMLElement>('[data-context-label]')!.textContent = titles[currentStep];
-    page.querySelector<HTMLElement>('[data-context-description]')!.textContent = descriptions[currentStep];
+    page.querySelector<HTMLElement>('[data-context-description]')!.textContent = quote
+      ? ['Each ticket is issued to the named attendee.', 'Enter the contact details of the person placing this order.', 'Review the attendees and total before confirming.'][currentStep]
+      : descriptions[currentStep];
     const list = page.querySelector<HTMLElement>('[data-context-items]')!;
 
     list.replaceChildren(...items.map((text) => {
@@ -299,7 +331,15 @@ export function initializeFlexibleCheckout(page: HTMLElement): void {
   }
 
   function validateStep(index: number): boolean {
-    if (index === 0 && Number(quantity.value) !== allocations.length) setQuantity(Number(quantity.value));
+    if (index === 0 && !quote && Number(quantity.value) !== allocations.length) setQuantity(Number(quantity.value));
+    if (index === 0 && quote) {
+      const emails = attendees.map((attendee) => attendee.email.trim().toLowerCase());
+      if (attendees.some((attendee) => !attendee.name.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(attendee.email.trim())) || new Set(emails).size !== emails.length) {
+        couponStatus.textContent = 'Enter a name and a different valid email address for each attendee.';
+        showStep(0, false);
+        return false;
+      }
+    }
     if (index === 1) name.setCustomValidity(name.value.trim() ? '' : 'Enter your full name.');
 
     const inputs = Array.from(steps[index].querySelectorAll<HTMLInputElement>('input:not([type="hidden"])'));
@@ -314,11 +354,11 @@ export function initializeFlexibleCheckout(page: HTMLElement): void {
       return false;
     }
 
-    return index !== 0 || Number(quantity.value) === allocations.length;
+    return index !== 0 || !!quote || Number(quantity.value) === allocations.length;
   }
 
   function nextStep(): void {
-    if (!catalog || liveBusy || currentStep >= 2 || !validateStep(currentStep)) return;
+    if (!catalog || liveBusy || quoteBusy || currentStep >= 2 || !validateStep(currentStep)) return;
 
     showStep(currentStep + 1);
   }
@@ -405,6 +445,78 @@ export function initializeFlexibleCheckout(page: HTMLElement): void {
   mobileLayout.addEventListener('change', syncSummary);
 
   function renderRows(): void {
+    if (quote) {
+      const fragment = document.createDocumentFragment();
+
+      attendees.forEach((attendee, index) => {
+        const group = document.createElement('fieldset');
+        const legend = document.createElement('legend');
+        const attendeeName = document.createElement('input');
+        const attendeeEmail = document.createElement('input');
+        const self = document.createElement('button');
+
+        group.className = 'referral-attendee';
+        legend.textContent = `Attendee ${index + 1}`;
+        attendeeName.type = 'text';
+        attendeeName.required = true;
+        attendeeName.maxLength = 120;
+        attendeeName.value = attendee.name;
+        attendeeName.placeholder = 'Full name';
+        attendeeName.setAttribute('aria-label', `Attendee ${index + 1} full name`);
+        attendeeEmail.type = 'email';
+        attendeeEmail.required = true;
+        attendeeEmail.maxLength = 254;
+        attendeeEmail.value = attendee.email;
+        attendeeEmail.placeholder = 'Email address';
+        attendeeEmail.setAttribute('aria-label', `Attendee ${index + 1} email address`);
+        attendeeName.disabled = attendeeEmail.disabled = liveBusy;
+        attendeeName.addEventListener('input', () => {
+          attendee.name = attendeeName.value;
+          invalidateLiveRequest();
+        });
+        attendeeEmail.addEventListener('input', () => {
+          attendee.email = attendeeEmail.value;
+          invalidateLiveRequest();
+        });
+        self.type = 'button';
+        self.textContent = 'Use this attendee as the order contact';
+        self.disabled = liveBusy;
+        self.addEventListener('click', () => {
+          if (!attendee.name.trim() || !attendee.email.trim() || !attendeeEmail.checkValidity()) {
+            couponStatus.dataset.tone = 'error';
+            couponStatus.textContent = 'Enter this attendee’s name and email first.';
+            (attendee.name.trim() ? attendeeEmail : attendeeName).focus();
+            return;
+          }
+
+          name.value = attendee.name.trim();
+          email.value = attendee.email.trim();
+          invalidateLiveRequest();
+          couponStatus.dataset.tone = 'success';
+          couponStatus.textContent = name.value + ' is the order contact.';
+        });
+        group.appendChild(legend);
+        group.appendChild(attendeeName);
+        group.appendChild(attendeeEmail);
+        group.appendChild(self);
+        fragment.append(group);
+      });
+      rows.replaceChildren(fragment);
+      page.querySelector<HTMLElement>('[data-summary-quantity]')!.textContent = String(quote.quantity);
+      page.querySelector<HTMLElement>('[data-subtotal]')!.textContent = devcon26Amount(quote.base_amount_minor);
+      page.querySelector<HTMLElement>('[data-discount]')!.textContent = '−' + devcon26Amount(quote.discount_amount_minor);
+      page.querySelector<HTMLElement>('[data-net]')!.textContent = devcon26Amount(quote.ticket_amount_minor);
+      page.querySelector<HTMLElement>('[data-processing-fee]')!.textContent = devcon26Amount(quote.processing_fee_minor);
+      page.querySelector<HTMLElement>('[data-total]')!.textContent = devcon26Amount(quote.amount_minor);
+      page.querySelector<HTMLElement>('[data-mobile-total]')!.textContent = devcon26Amount(quote.amount_minor);
+      pay.firstChild!.textContent = quote.amount_minor ? 'Pay ' + devcon26Amount(quote.amount_minor) + ' with Paystack ' : 'Confirm registration ';
+      page.querySelector<HTMLButtonElement>('[data-decrease]')!.disabled = true;
+      page.querySelector<HTMLButtonElement>('[data-increase]')!.disabled = true;
+      quantity.disabled = true;
+      page.querySelector<HTMLElement>('[data-provider]')!.hidden = quote.amount_minor === 0;
+      updateStepContext();
+      return;
+    }
     const fragment = document.createDocumentFragment();
     const selfIndex = allocations.findIndex((allocation) => allocation.kind === 'self');
     const communityCount = allocations.filter((allocation) => allocation.kind === 'community_managed').length;
@@ -619,12 +731,123 @@ export function initializeFlexibleCheckout(page: HTMLElement): void {
 
   page.querySelector<HTMLButtonElement>('[data-decrease]')!.addEventListener('click', () => setQuantity(allocations.length - 1));
   page.querySelector<HTMLButtonElement>('[data-increase]')!.addEventListener('click', () => setQuantity(allocations.length + 1));
-  quantity.addEventListener('change', () => setQuantity(Number(quantity.value)));
+  quantity.addEventListener('change', () => { if (!quote) setQuantity(Number(quantity.value)); });
   name.addEventListener('input', () => {
     name.setCustomValidity('');
     invalidateLiveRequest();
   });
   email.addEventListener('input', invalidateLiveRequest);
+
+  function clearCoupon(message = '', tone: '' | 'success' | 'error' = ''): void {
+    quoteOperation += 1;
+    quoteBusy = false;
+    couponApply.disabled = liveBusy;
+    quote = null;
+    appliedCode = '';
+    attendees = [];
+    couponCode.readOnly = false;
+    couponApply.hidden = false;
+    couponRemove.hidden = true;
+    couponCancel.hidden = false;
+    couponStatus.textContent = message;
+    if (tone) couponStatus.dataset.tone = tone;
+    else delete couponStatus.dataset.tone;
+    page.querySelector<HTMLElement>('[data-allocation-description]')!.textContent = 'Choose how you’d like to use each ticket.';
+    page.querySelector<HTMLElement>('[data-discount-row]')!.hidden = true;
+    page.querySelector<HTMLElement>('[data-net-row]')!.hidden = true;
+    quantity.disabled = !catalog;
+    page.querySelector<HTMLElement>('[data-provider]')!.hidden = !catalog;
+    invalidateLiveRequest();
+    renderRows();
+  }
+
+  function collapseCouponPanel(restoreFocus = false): void {
+    couponPanel.hidden = true;
+    couponToggle.hidden = false;
+    couponToggle.setAttribute('aria-expanded', 'false');
+    if (restoreFocus) couponToggle.focus();
+  }
+
+  couponToggle.addEventListener('click', () => {
+    couponPanel.hidden = false;
+    couponToggle.hidden = true;
+    couponToggle.setAttribute('aria-expanded', 'true');
+    couponCode.focus();
+  });
+  couponCancel.addEventListener('click', () => {
+    couponCode.value = '';
+    clearCoupon();
+    collapseCouponPanel(true);
+  });
+  couponCode.addEventListener('input', () => clearCoupon());
+  couponRemove.addEventListener('click', () => {
+    couponCode.value = '';
+    clearCoupon('Referral code removed.');
+    couponCode.focus();
+  });
+  couponApply.addEventListener('click', async () => {
+    if (!catalog?.acceptsCoupon || liveBusy) return;
+    const code = couponCode.value.trim();
+    if (!code) {
+      couponStatus.dataset.tone = 'error';
+      couponStatus.textContent = 'Enter a referral code.';
+      return;
+    }
+    const snapshot = catalog;
+    const operation = ++quoteOperation;
+    quoteBusy = true;
+    couponApply.disabled = true;
+    delete couponStatus.dataset.tone;
+    couponStatus.textContent = 'Checking referral code…';
+    try {
+      const result = await api(origin, MANAGED_PATH + '/coupon/quote', {
+        coupon_code: code, expected_mode: 'live', settings_version: snapshot.settingsVersion,
+      });
+      if (operation !== quoteOperation || catalog !== snapshot || couponCode.value.trim() !== code) return;
+      const numbers = ['quantity', 'discount_percent', 'base_amount_minor', 'discount_amount_minor', 'ticket_amount_minor', 'processing_fee_minor', 'amount_minor'];
+      if (result.currency !== 'GHS' || numbers.some((key) => !Number.isSafeInteger(result[key]) || (result[key] as number) < 0)
+        || (result.quantity as number) < 1 || (result.quantity as number) > 100
+        || (result.discount_percent as number) > 100
+        || result.base_amount_minor !== snapshot.unitAmountMinor * (result.quantity as number)
+        || result.discount_amount_minor !== Math.floor((result.base_amount_minor as number) * (result.discount_percent as number) / 100)
+        || (result.discount_amount_minor as number) + (result.ticket_amount_minor as number) !== result.base_amount_minor
+        || (result.ticket_amount_minor as number) + (result.processing_fee_minor as number) !== result.amount_minor
+        || (result.ticket_amount_minor === 0 && (result.processing_fee_minor !== 0 || result.amount_minor !== 0))
+        || (result.ticket_amount_minor !== 0 && paymentBreakdown(result.ticket_amount_minor as number, snapshot.feeRateBasisPoints)?.totalMinor !== result.amount_minor)) {
+        throw new Error('Invalid quote');
+      }
+      quote = result as unknown as CouponQuote;
+      appliedCode = code;
+      attendees = Array.from({ length: quote.quantity }, () => ({ name: '', email: '' }));
+      couponPanel.hidden = false;
+      couponToggle.hidden = true;
+      couponToggle.setAttribute('aria-expanded', 'true');
+      couponCode.readOnly = true;
+      couponApply.hidden = true;
+      couponRemove.hidden = false;
+      couponCancel.hidden = true;
+      page.querySelector<HTMLElement>('[data-allocation-description]')!.textContent = 'Enter the name and a unique email address for each attendee.';
+      couponStatus.dataset.tone = 'success';
+      couponStatus.textContent = `Referral applied for ${quote.quantity} ${quote.quantity === 1 ? 'attendee' : 'attendees'}. Enter each attendee’s details below.`;
+      page.querySelector<HTMLElement>('[data-discount-row]')!.hidden = false;
+      page.querySelector<HTMLElement>('[data-net-row]')!.hidden = false;
+      invalidateLiveRequest();
+      renderRows();
+    } catch (error) {
+      if (operation !== quoteOperation) return;
+      if (error instanceof CheckoutResponseError && error.code === 'checkout_settings_changed') {
+        await checkLive(true);
+        return;
+      }
+      couponStatus.dataset.tone = 'error';
+      couponStatus.textContent = 'This referral code could not be applied. Check the code and try again.';
+    } finally {
+      if (operation === quoteOperation) {
+        quoteBusy = false;
+        couponApply.disabled = false;
+      }
+    }
+  });
 
   async function checkLive(settingsChanged = false): Promise<void> {
     settingsReviewRequired ||= settingsChanged;
@@ -632,6 +855,9 @@ export function initializeFlexibleCheckout(page: HTMLElement): void {
     const retryRequested = document.activeElement === retry;
 
     catalog = null;
+    clearCoupon();
+    collapseCouponPanel();
+    couponSection.hidden = true;
     modeNotice.hidden = true;
     pay.disabled = true;
     retry.hidden = !retryRequested;
@@ -662,6 +888,7 @@ export function initializeFlexibleCheckout(page: HTMLElement): void {
       }
       lastSettings = { mode: result.mode, version: result.settingsVersion };
       catalog = result;
+      couponSection.hidden = !result.acceptsCoupon;
       modeNotice.hidden = result.mode !== 'test' && !settingsReviewRequired;
       modeNotice.textContent = (settingsReviewRequired
         ? 'Checkout settings changed. Review your tickets and payment mode before continuing. ' : '')
@@ -713,7 +940,7 @@ export function initializeFlexibleCheckout(page: HTMLElement): void {
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
 
-    if (!catalog || liveBusy) return;
+    if (!catalog || liveBusy || quoteBusy) return;
 
     if (currentStep < 2) {
       nextStep();
@@ -740,8 +967,10 @@ export function initializeFlexibleCheckout(page: HTMLElement): void {
         : { kind: allocation.kind }),
     };
     const checkoutCatalog = catalog;
-    const expectedTicketAmount = checkoutCatalog.unitAmountMinor * allocations.length;
-    const expectedBreakdown = paymentBreakdown(expectedTicketAmount, checkoutCatalog.feeRateBasisPoints);
+    const checkoutQuote = quote;
+    const expectedQuantity = checkoutQuote?.quantity ?? allocations.length;
+    const expectedTicketAmount = checkoutQuote?.ticket_amount_minor ?? checkoutCatalog.unitAmountMinor * allocations.length;
+    const expectedBreakdown = checkoutQuote ? { processingFeeMinor: checkoutQuote.processing_fee_minor, totalMinor: checkoutQuote.amount_minor } : paymentBreakdown(expectedTicketAmount, checkoutCatalog.feeRateBasisPoints);
 
     if (!expectedBreakdown) {
       status.textContent = 'Checkout could not start. Please refresh and try again.';
@@ -753,7 +982,8 @@ export function initializeFlexibleCheckout(page: HTMLElement): void {
     liveBusy = true;
     liveRequestKey ||= crypto.randomUUID();
     pay.disabled = true;
-    status.textContent = 'Opening secure Paystack checkout…';
+    name.disabled = email.disabled = couponCode.disabled = couponApply.disabled = couponRemove.disabled = true;
+    status.textContent = checkoutQuote?.amount_minor === 0 ? 'Confirming registration…' : 'Opening secure Paystack checkout…';
     renderRows();
 
     try {
@@ -761,7 +991,7 @@ export function initializeFlexibleCheckout(page: HTMLElement): void {
         checkout_request_key: liveRequestKey,
         purchaser_name: name.value.trim(),
         purchaser_email: email.value.trim().toLowerCase(),
-        cart,
+        ...(checkoutQuote ? { coupon_code: appliedCode, attendees: attendees.map((attendee) => ({ name: attendee.name.trim(), email: attendee.email.trim().toLowerCase() })), payment_provider: 'paystack' } : { cart }),
         expected_mode: checkoutCatalog.mode,
         settings_version: checkoutCatalog.settingsVersion,
         turnstile_token: challengeToken,
@@ -770,11 +1000,22 @@ export function initializeFlexibleCheckout(page: HTMLElement): void {
 
       if (operation !== initializationOperation) return;
 
+      if (checkoutQuote && checkoutQuote.amount_minor === 0) {
+        if (result.outcome !== 'issued' || result.mode !== 'live' || result.currency !== 'GHS'
+          || result.quantity !== expectedQuantity || result.ticket_amount_minor !== 0
+          || result.processing_fee_minor !== 0 || result.amount_minor !== 0) throw new Error('Registration could not be confirmed.');
+        checkoutLayout.hidden = true;
+        const confirmation = page.querySelector<HTMLElement>('[data-coupon-confirmation]')!;
+        confirmation.hidden = false;
+        confirmation.focus();
+        return;
+      }
+
       const referencePattern = checkoutCatalog.mode === 'test'
         ? /^devcon26-managed-test-[a-f0-9]{32}$/ : /^devcon26-managed-live-[a-f0-9]{32}$/;
 
       if (result.mode !== checkoutCatalog.mode || result.currency !== 'GHS'
-        || result.quantity !== allocations.length || result.ticket_amount_minor !== expectedTicketAmount
+        || result.quantity !== expectedQuantity || result.ticket_amount_minor !== expectedTicketAmount
         || result.processing_fee_minor !== expectedBreakdown.processingFeeMinor
         || result.amount_minor !== expectedBreakdown.totalMinor
         || typeof result.reference !== 'string' || !referencePattern.test(result.reference)
@@ -797,6 +1038,7 @@ export function initializeFlexibleCheckout(page: HTMLElement): void {
       if (operation !== initializationOperation) return;
 
       liveBusy = false;
+      name.disabled = email.disabled = couponCode.disabled = couponApply.disabled = couponRemove.disabled = false;
       (window as unknown as { turnstile?: { reset: () => void } }).turnstile?.reset();
 
       if (error instanceof CheckoutResponseError && error.code === 'checkout_settings_changed') {
@@ -819,6 +1061,7 @@ export function initializeFlexibleCheckout(page: HTMLElement): void {
   window.addEventListener('pagehide', () => {
     availabilityOperation += 1;
     initializationOperation += 1;
+    quoteOperation += 1;
   });
 
   function showExistingCheckout(): void {
@@ -844,6 +1087,7 @@ export function initializeFlexibleCheckout(page: HTMLElement): void {
     showExistingCheckout();
     if (event.persisted) {
       liveBusy = false;
+      name.disabled = email.disabled = couponCode.disabled = couponApply.disabled = couponRemove.disabled = false;
       (window as unknown as { turnstile?: { reset: () => void } }).turnstile?.reset();
       void checkLive();
     }

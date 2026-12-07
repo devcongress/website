@@ -225,6 +225,15 @@ for (const free of [false, true]) {
   });
   await tick();
   assert.equal(fixture.page.querySelector('[data-coupon-section]').hidden, false);
+  assert.equal(fixture.page.querySelector('[data-coupon-panel]').hidden, true);
+  assert.equal(fixture.page.querySelector('[data-coupon-toggle]').hidden, false);
+  await fixture.page.querySelector('[data-coupon-toggle]').fire('click');
+  assert.equal(fixture.page.querySelector('[data-coupon-panel]').hidden, false);
+  assert.equal(fixture.page.querySelector('[data-coupon-toggle]').hidden, true);
+  await fixture.page.querySelector('[data-coupon-cancel]').fire('click');
+  assert.equal(fixture.page.querySelector('[data-coupon-panel]').hidden, true);
+  assert.equal(fixture.page.querySelector('[data-coupon-toggle]').hidden, false);
+  await fixture.page.querySelector('[data-coupon-toggle]').fire('click');
   const code = fixture.page.querySelector('[data-coupon-code]');
   code.value = 'ABCDEF-123456';
   await fixture.page.querySelector('[data-coupon-apply]').fire('click');

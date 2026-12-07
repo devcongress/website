@@ -181,6 +181,9 @@ export function initializeFlexibleCheckout(page: HTMLElement): void {
   let origin: string;
   let catalog: LiveCatalog | null = null;
   const couponSection = page.querySelector<HTMLElement>('[data-coupon-section]')!;
+  const couponToggle = page.querySelector<HTMLButtonElement>('[data-coupon-toggle]')!;
+  const couponPanel = page.querySelector<HTMLElement>('[data-coupon-panel]')!;
+  const couponCancel = page.querySelector<HTMLButtonElement>('[data-coupon-cancel]')!;
   const couponCode = page.querySelector<HTMLInputElement>('[data-coupon-code]')!;
   const couponApply = page.querySelector<HTMLButtonElement>('[data-coupon-apply]')!;
   const couponRemove = page.querySelector<HTMLButtonElement>('[data-coupon-remove]')!;
@@ -733,16 +736,20 @@ export function initializeFlexibleCheckout(page: HTMLElement): void {
   });
   email.addEventListener('input', invalidateLiveRequest);
 
-  function clearCoupon(message = ''): void {
+  function clearCoupon(message = '', tone: '' | 'success' | 'error' = ''): void {
     quoteOperation += 1;
     quoteBusy = false;
     couponApply.disabled = liveBusy;
     quote = null;
     appliedCode = '';
     attendees = [];
+    couponCode.readOnly = false;
     couponApply.hidden = false;
     couponRemove.hidden = true;
+    couponCancel.hidden = false;
     couponStatus.textContent = message;
+    if (tone) couponStatus.dataset.tone = tone;
+    else delete couponStatus.dataset.tone;
     page.querySelector<HTMLElement>('[data-allocation-description]')!.textContent = 'Choose how you’d like to use each ticket.';
     page.querySelector<HTMLElement>('[data-discount-row]')!.hidden = true;
     page.querySelector<HTMLElement>('[data-net-row]')!.hidden = true;
@@ -752,16 +759,43 @@ export function initializeFlexibleCheckout(page: HTMLElement): void {
     renderRows();
   }
 
+  function collapseCouponPanel(restoreFocus = false): void {
+    couponPanel.hidden = true;
+    couponToggle.hidden = false;
+    couponToggle.setAttribute('aria-expanded', 'false');
+    if (restoreFocus) couponToggle.focus();
+  }
+
+  couponToggle.addEventListener('click', () => {
+    couponPanel.hidden = false;
+    couponToggle.hidden = true;
+    couponToggle.setAttribute('aria-expanded', 'true');
+    couponCode.focus();
+  });
+  couponCancel.addEventListener('click', () => {
+    couponCode.value = '';
+    clearCoupon();
+    collapseCouponPanel(true);
+  });
   couponCode.addEventListener('input', () => clearCoupon());
-  couponRemove.addEventListener('click', () => { couponCode.value = ''; clearCoupon('Referral code removed.'); });
+  couponRemove.addEventListener('click', () => {
+    couponCode.value = '';
+    clearCoupon('Referral code removed.');
+    couponCode.focus();
+  });
   couponApply.addEventListener('click', async () => {
     if (!catalog?.acceptsCoupon || liveBusy) return;
     const code = couponCode.value.trim();
-    if (!code) { couponStatus.textContent = 'Enter a referral code.'; return; }
+    if (!code) {
+      couponStatus.dataset.tone = 'error';
+      couponStatus.textContent = 'Enter a referral code.';
+      return;
+    }
     const snapshot = catalog;
     const operation = ++quoteOperation;
     quoteBusy = true;
     couponApply.disabled = true;
+    delete couponStatus.dataset.tone;
     couponStatus.textContent = 'Checking referral code…';
     try {
       const result = await api(origin, MANAGED_PATH + '/coupon/quote', {
@@ -783,9 +817,15 @@ export function initializeFlexibleCheckout(page: HTMLElement): void {
       quote = result as unknown as CouponQuote;
       appliedCode = code;
       attendees = Array.from({ length: quote.quantity }, () => ({ name: '', email: '' }));
+      couponPanel.hidden = false;
+      couponToggle.hidden = true;
+      couponToggle.setAttribute('aria-expanded', 'true');
+      couponCode.readOnly = true;
       couponApply.hidden = true;
       couponRemove.hidden = false;
+      couponCancel.hidden = true;
       page.querySelector<HTMLElement>('[data-allocation-description]')!.textContent = 'Enter the name and a unique email address for each attendee.';
+      couponStatus.dataset.tone = 'success';
       couponStatus.textContent = `Referral applied for ${quote.quantity} ${quote.quantity === 1 ? 'attendee' : 'attendees'}. Enter each attendee’s details below.`;
       page.querySelector<HTMLElement>('[data-discount-row]')!.hidden = false;
       page.querySelector<HTMLElement>('[data-net-row]')!.hidden = false;
@@ -797,6 +837,7 @@ export function initializeFlexibleCheckout(page: HTMLElement): void {
         await checkLive(true);
         return;
       }
+      couponStatus.dataset.tone = 'error';
       couponStatus.textContent = 'This referral code could not be applied. Check the code and try again.';
     } finally {
       if (operation === quoteOperation) {
@@ -813,6 +854,7 @@ export function initializeFlexibleCheckout(page: HTMLElement): void {
 
     catalog = null;
     clearCoupon();
+    collapseCouponPanel();
     couponSection.hidden = true;
     modeNotice.hidden = true;
     pay.disabled = true;

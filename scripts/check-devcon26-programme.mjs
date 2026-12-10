@@ -336,4 +336,60 @@ vm.runInNewContext(bundle.outputFiles[0].text, {
 await previewModule.exports.initializeDevcon26Programme(createRoot(), createRoot());
 assert.equal(previewRequest.href, 'https://feature-devcon26-live-programme-devcongress-website.admins-a7d.workers.dev/__public/devcon26/programme');
 
+// Bio links: regular speakers present in #speakers link to their bio spread; Moderator, Keynote, and missing speakers stay plain spans
+const bioLinkModule = { exports: {} };
+let scrolledTarget = null;
+const edemSpread = new Element('article');
+edemSpread.setAttribute('data-speaker-spread', '');
+edemSpread.setAttribute('data-speaker-id', 'edem-1');
+edemSpread.classList = { remove: () => {} };
+edemSpread.scrollIntoView = (opts) => { scrolledTarget = opts; };
+const edemBio = new Element('div');
+edemBio.id = 'speaker-bio-edem-1';
+edemSpread.querySelector = (selector) => (selector.includes('speaker-bio') ? edemBio : null);
+const speakersSectionMock = {
+  querySelectorAll: () => [edemSpread],
+};
+
+vm.runInNewContext(bundle.outputFiles[0].text, {
+  module: bioLinkModule,
+  exports: bioLinkModule.exports,
+  URL,
+  AbortSignal,
+  window: { location: { origin: 'https://devcongress.org' } },
+  document: {
+    createElement: tag => new Element(tag),
+    createDocumentFragment: () => new Element('fragment'),
+    querySelector: (selector) => (selector === '[data-devcon26-speakers]' ? speakersSectionMock : null),
+  },
+  fetch: async () => ({
+    ok: true,
+    json: async () => ({
+      year: 2026,
+      rows: [
+        { id: 'open', time: '9:00 AM', title: 'Opening Remarks', description: '', type: 'talk', speakers: [] },
+        { id: 'key', time: '9:10 AM', title: 'Keynote Address', description: '', type: 'keynote', speakers: [{ id: 'elsie', name: 'Dr Elsie Kauffman', photoUrl: null }] },
+        { id: 't1', time: '9:40 AM', title: 'Architecture', description: '', type: 'talk', speakers: [{ id: 'edem-1', name: 'Edem Kumodzi', photoUrl: null }, { id: 'other', name: 'Other Speaker', photoUrl: null }] },
+      ],
+    }),
+  }),
+});
+
+const bioLinkProgramme = createRoot();
+await bioLinkModule.exports.initializeDevcon26Programme(bioLinkProgramme, createRoot());
+const bioSlots = bioLinkProgramme.list.children;
+const modNameEl = bioSlots[0].children[1].children[0].children[1].children[0].children[1];
+const keynoteNameEl = bioSlots[1].children[1].children[0].children[1].children[0].children[1];
+const edemNameEl = bioSlots[2].children[1].children[0].children[1].children[0].children[1];
+const otherNameEl = bioSlots[2].children[1].children[0].children[1].children[1].children[1];
+
+assert.equal(modNameEl.tag, 'span');
+assert.equal(keynoteNameEl.tag, 'span');
+assert.equal(edemNameEl.tag, 'a');
+assert.equal(edemNameEl.href, '#speaker-bio-edem-1');
+assert.equal(otherNameEl.tag, 'span');
+edemNameEl.click();
+assert.equal(scrolledTarget?.behavior, 'smooth');
+assert.equal(scrolledTarget?.block, 'center');
+
 console.log('PASS programme: slot grouping, room filtering, speaker fallback, safe text, broken photos, empty and failure states.');

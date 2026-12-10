@@ -49,6 +49,16 @@ type ProgrammeRow = z.infer<typeof programmeRowSchema>;
 type ProgrammeSponsor = z.infer<typeof programmeSponsorSchema>;
 type SpeakerEntry = { id: string; name: string; photoUrl: string | null };
 
+type SpeakerBioTarget = {
+  spread: HTMLElement;
+  bioId: string;
+};
+
+type SpeakerNameSlot = {
+  person: HTMLElement;
+  speaker: SpeakerEntry;
+};
+
 type ProgrammeSlot = {
   key: string;
   time: string;
@@ -175,6 +185,86 @@ function createSpeakerAvatar(speaker: SpeakerEntry, size: 'sm' | 'lg'): HTMLElem
   }
 
   return frame;
+}
+
+function normalizeSpeakerName(value: string): string {
+  return value.trim().replace(/\s+/g, ' ').toLowerCase();
+}
+
+function readSpreadSpeakerName(spread: HTMLElement): string {
+  const first = spread.querySelector('.speaker-name-first')?.textContent?.trim() ?? '';
+  const rest = spread.querySelector('.speaker-name-rest')?.textContent?.trim() ?? '';
+
+  if (first || rest) return normalizeSpeakerName([first, rest].filter(Boolean).join(' '));
+
+  return normalizeSpeakerName(spread.querySelector('.speaker-name')?.textContent ?? '');
+}
+
+function findSpeakerBioTarget(speaker: SpeakerEntry): SpeakerBioTarget | null {
+  if (typeof document.querySelector !== 'function') return null;
+
+  const speakersRoot = document.querySelector('[data-devcon26-speakers]');
+
+  if (!speakersRoot) return null;
+
+  const spreads = Array.from(speakersRoot.querySelectorAll<HTMLElement>('[data-speaker-spread]'));
+  const normalizedName = normalizeSpeakerName(speaker.name);
+  let matchedSpread: HTMLElement | undefined;
+
+  if (!speaker.id.startsWith('name:') && !speaker.id.startsWith('website:')) {
+    matchedSpread = spreads.find((spread) => spread.getAttribute('data-speaker-id') === speaker.id);
+  }
+
+  if (!matchedSpread && normalizedName) {
+    matchedSpread = spreads.find((spread) => readSpreadSpeakerName(spread) === normalizedName);
+  }
+
+  if (!matchedSpread) return null;
+
+  const targetId = matchedSpread.getAttribute('data-speaker-id');
+  const bioEl = matchedSpread.querySelector<HTMLElement>('[id^="speaker-bio-"]');
+  const bioId = bioEl?.id || (targetId ? `speaker-bio-${targetId}` : '');
+
+  return bioId ? { spread: matchedSpread, bioId } : null;
+}
+
+function createSpeakerNameElement(speaker: SpeakerEntry, linkToBio: boolean): HTMLElement {
+  const target = linkToBio ? findSpeakerBioTarget(speaker) : null;
+
+  if (!target) {
+    const name = document.createElement('span');
+
+    name.className = 'programme-speaker-name';
+    name.textContent = speaker.name;
+
+    return name;
+  }
+
+  const link = document.createElement('a');
+
+  link.className = 'programme-speaker-name programme-speaker-link';
+  link.href = `#${target.bioId}`;
+  link.textContent = speaker.name;
+  link.addEventListener('click', (event) => {
+    event?.preventDefault?.();
+
+    const currentTarget = findSpeakerBioTarget(speaker) ?? target;
+    const reducedMotion = typeof window !== 'undefined'
+      && typeof window.matchMedia === 'function'
+      && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    currentTarget.spread.classList?.remove('is-reveal-pending');
+    currentTarget.spread.scrollIntoView?.({
+      behavior: reducedMotion ? 'auto' : 'smooth',
+      block: 'center',
+    });
+
+    if (typeof window !== 'undefined' && typeof window.history?.replaceState === 'function') {
+      window.history.replaceState(null, '', `#${currentTarget.bioId}`);
+    }
+  });
+
+  return link;
 }
 
 function parseProgrammeSponsors(root: HTMLElement): Map<string, ProgrammeSponsor> {
@@ -369,6 +459,61 @@ function syncStickyHeaderTop(root: HTMLElement): void {
   }
 }
 
+function observeProgrammeSlotReveals(list: HTMLOListElement): () => void {
+  const reducedMotion = typeof window.matchMedia === 'function'
+    && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  if (reducedMotion || typeof IntersectionObserver !== 'function' || typeof list.animate !== 'function') {
+    return () => {};
+  }
+
+  const pending = new Set<HTMLElement>();
+  const active = new Set<Animation>();
+
+  const observer = new IntersectionObserver((entries) => {
+    for (const entry of entries) {
+      if (!entry.isIntersecting) continue;
+
+      const element = entry.target as HTMLElement;
+
+      observer.unobserve(element);
+      if (!pending.delete(element) || document.hidden || element.hidden) continue;
+
+      const animation = element.animate(
+        [
+          { opacity: 0, transform: 'translateY(14px)' },
+          { opacity: 1, transform: 'translateY(0)' },
+        ],
+        {
+          duration: 260,
+          easing: 'cubic-bezier(0.16, 1, 0.3, 1)',
+        },
+      );
+
+      active.add(animation);
+      animation.onfinish = () => active.delete(animation);
+      animation.oncancel = () => active.delete(animation);
+    }
+  }, { threshold: 0, rootMargin: '0px 0px 24px 0px' });
+
+  for (const child of Array.from(list.children)) {
+    const item = child as HTMLElement;
+
+    if (typeof item.getBoundingClientRect !== 'function') continue;
+    if (item.getBoundingClientRect().top < window.innerHeight + 24) continue;
+
+    pending.add(item);
+    observer.observe(item);
+  }
+
+  return () => {
+    observer.disconnect();
+    pending.clear();
+    active.forEach((animation) => animation.cancel());
+    active.clear();
+  };
+}
+
 export async function initializeDevcon26Programme(root: HTMLElement | null, speakerRoot: HTMLElement | null): Promise<void> {
   if (!root) return;
 
@@ -426,6 +571,7 @@ export async function initializeDevcon26Programme(root: HTMLElement | null, spea
       (row) => row.room === 'room_2' || row.room === 'room_3' || row.room === 'main_hall_room_2',
     );
     const fragment = document.createDocumentFragment();
+    const speakerNameSlots: SpeakerNameSlot[] = [];
 
     for (const slot of slots) {
       const item = document.createElement('li');
@@ -542,12 +688,14 @@ export async function initializeDevcon26Programme(root: HTMLElement | null, spea
 
           for (const speaker of resolvedSpeakers) {
             const person = document.createElement('span');
-            const name = document.createElement('span');
+            const isExcludedFromBioLink = isKeynoteRow(row)
+              || speaker.id === 'website:moderator'
+              || /elsie\s+kauffman/i.test(speaker.name);
+            const name = createSpeakerNameElement(speaker, !isExcludedFromBioLink);
 
             person.className = 'programme-speaker';
-            name.className = 'programme-speaker-name';
-            name.textContent = speaker.name;
             person.append(createSpeakerAvatar(speaker, 'sm'), name);
+            if (!isExcludedFromBioLink) speakerNameSlots.push({ person, speaker });
             speakers.append(person);
           }
 
@@ -652,6 +800,22 @@ export async function initializeDevcon26Programme(root: HTMLElement | null, spea
 
     list.replaceChildren(fragment);
     syncDayPartHeaders(list);
+    const stopSlotReveals = observeProgrammeSlotReveals(list);
+
+    if (speakerNameSlots.length > 0 && typeof document.addEventListener === 'function') {
+      document.addEventListener('devcon26:speakers-updated', () => {
+        for (const slot of speakerNameSlots) {
+          const currentName = slot.person.children[1] ?? slot.person.lastElementChild;
+          const nextName = createSpeakerNameElement(slot.speaker, true);
+
+          if (!currentName) continue;
+
+          if (currentName.tagName !== nextName.tagName || currentName.getAttribute('href') !== nextName.getAttribute('href')) {
+            currentName.replaceWith(nextName);
+          }
+        }
+      });
+    }
 
     if (filters) {
       if (hasParallelRooms) {
@@ -692,6 +856,7 @@ export async function initializeDevcon26Programme(root: HTMLElement | null, spea
               sibling.setAttribute('aria-pressed', isCurrent ? 'true' : 'false');
             }
 
+            stopSlotReveals();
             positionFilterIndicator(filters, indicator, button, true);
             applyRoomFilter(list, option.key);
             list.setAttribute('data-slide-dir', direction > 0 ? 'next' : 'prev');

@@ -484,6 +484,7 @@ const frameAccents = ['#111111', '#F5E642', '#E8117F'];
 
       if (!liveSpeakers.length) {
         renderEmptyLineup(listEl);
+        document.dispatchEvent(new CustomEvent('devcon26:speakers-updated'));
         return;
       }
 
@@ -495,6 +496,7 @@ const frameAccents = ['#111111', '#F5E642', '#E8117F'];
       listEl.replaceChildren(fragment);
       bindSpeakerToggles(section);
       reveals.refresh();
+      document.dispatchEvent(new CustomEvent('devcon26:speakers-updated'));
     };
 
     const scheduleIdle = () => {
@@ -614,6 +616,7 @@ const frameAccents = ['#111111', '#F5E642', '#E8117F'];
     align-items: start;
     gap: 0;
     padding-block: 44px;
+    scroll-margin-top: 96px;
   }
 
   .speaker-spreads :global(.speaker-spread:first-child) {

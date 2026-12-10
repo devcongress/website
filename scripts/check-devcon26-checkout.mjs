@@ -714,17 +714,19 @@ assert.ok(checkoutStyles.includes(':focus-visible'), 'Keyboard focus remains vis
 
 assert.ok(!html.includes('partner-symbol'), 'The decorative pink plus signs are removed');
 
-assert.equal((sponsorSection.match(/<li class="partner-tile\b/g) || []).length, 8);
-assert.equal((sponsorSection.match(/<li class="partner-tile is-sponsor"/g) || []).length, 4);
-assert.ok(sponsorSection.includes('AmaliTech') && sponsorSection.includes('https://amalitech.com'));
+assert.equal((sponsorSection.match(/<li class="partner-tile\b/g) || []).length, 9);
+assert.equal((sponsorSection.match(/<li class="partner-tile is-sponsor"/g) || []).length, 5);
+assert.ok(!sponsorSection.includes('AmaliTech') && !sponsorSection.includes('https://amalitech.com'));
+assert.ok(!sponsorSection.includes('/images/partners/amalitech.png'));
 assert.ok(sponsorSection.includes('Paystack') && sponsorSection.includes('https://paystack.com/'));
 assert.ok(sponsorSection.includes('WeWire') && sponsorSection.includes('https://www.wewire.com/'));
 assert.ok(sponsorSection.includes('Ghana Digital Centres Limited') && sponsorSection.includes('https://www.gdcl.gov.gh'));
+assert.ok(sponsorSection.includes('Dekka') && sponsorSection.includes('/images/partners/dekka.png'));
+assert.ok(sponsorSection.includes('Relu Interactives') && sponsorSection.includes('/images/partners/reluinteractives.svg') && sponsorSection.includes('background-color:#000000'));
 assert.ok(sponsorSection.includes('Kweku Tech Media') && sponsorSection.includes('https://kweku.tech'));
 assert.ok(sponsorSection.includes('Slightly Techie') && sponsorSection.includes('https://www.slightlytechie.com/'));
 assert.ok(sponsorSection.includes('Developers in Vogue') && sponsorSection.includes('https://developersinvogue.org/'));
 assert.ok(sponsorSection.includes('Everything Open Source') && sponsorSection.includes('https://everythingopensource.org/'));
-assert.ok(sponsorSection.includes('/images/partners/amalitech.png'));
 assert.ok(sponsorSection.includes('/images/partners/wewire.png'));
 assert.ok(sponsorSection.includes('/images/partners/ghana-digital-centres.png'));
 if (pastSponsorsSection) {

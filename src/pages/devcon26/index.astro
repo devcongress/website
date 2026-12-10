@@ -122,7 +122,7 @@ heroSlots[0].photos.push({
 
 const faqs = [
   ['Who is DevCon26 for?', 'For the people building technology across Africa: developers, designers, founders, product people, researchers, and students.'],
-  ['When and where is it?', 'Meet us at Accra Digital Center in Accra, Ghana on 19 December 2026. The programme will be announced here.'],
+  ['When and where is it?', 'Meet us at Accra Digital Center in Accra, Ghana on 19 December 2026. See the programme above for the latest schedule.'],
   ['Can I come with my team?', 'Yes. Buy individual tickets together in one checkout, then choose who each ticket is for. Each ticket admits one person.'],
   ['How do I get a ticket?', 'Go to ticket checkout, choose your tickets, and complete payment. Your ticket email includes a QR ticket PDF and a link to personalize your conference badge.'],
 ];
@@ -135,7 +135,7 @@ const devconPartnerCategories = [
     label: 'Sponsors',
     description: 'Backing the venue, accessibility, and full-day conference experience.',
     isSponsor: true,
-    items: ['paystack', 'amalitech', 'wewire', 'ghana_digital_centres']
+    items: ['paystack', 'wewire', 'ghana_digital_centres', 'dekka', 'reluinteractives']
       .map((id) => partnerById.get(id))
       .filter((partner): partner is NonNullable<typeof partner> => Boolean(partner)),
   },
@@ -161,6 +161,8 @@ const devconPartnerCategories = [
 const showPastSponsors = false;
 const pastSponsorExcludedIds = new Set([
   'amalitech',
+  'dekka',
+  'reluinteractives',
   'wewire',
   'ghana_digital_centres',
   'slightly_techie',
@@ -170,6 +172,16 @@ const pastSponsorExcludedIds = new Set([
 const pastSponsors = partners
   .filter((partner) => !pastSponsorExcludedIds.has(partner.id))
   .sort((left, right) => left.data.name.localeCompare(right.data.name, 'en', { sensitivity: 'base' }));
+
+const programmePartners = devconPartnerCategories.flatMap((category) =>
+  category.items.map((partner) => ({
+    id: partner.id,
+    name: partner.data.name,
+    logo: partner.data.logo,
+    url: partner.data.url,
+    backgroundColor: partner.data.backgroundColor ?? null,
+  })),
+);
 
 const sponsorshipPackages = [
   {
@@ -319,12 +331,21 @@ function packageEnquiryLink(sponsorship: (typeof sponsorshipPackages)[number]) {
           <h2 id="day-title">The work<br />behind <em>the work.</em></h2>
           <p class="day-description">The honest question after a talk. The story you needed to hear. The person who’s been figuring out the same thing as you.</p>
           <p class="day-description">We’re shaping DevCon26 around useful stories and enough time to talk to the people in the room.</p>
-          <aside class="programme-note">
-            <span class="note-fold" aria-hidden="true">↗</span>
-            <p class="section-caption">A note on the programme</p>
-            <h3>Still taking shape.<br />Worth the wait.</h3>
-            <p>Speakers, workshops, and sessions will be announced here as they are confirmed.</p>
-          </aside>
+        </div>
+      </section>
+
+      <section id="programme" class="programme-section page-shell" aria-labelledby="programme-title">
+        <div class="programme" data-programme data-programme-sponsors={JSON.stringify(programmePartners)} aria-busy="false">
+          <div class="programme-header">
+            <div class="programme-heading">
+              <p class="section-caption">The schedule</p>
+              <h2 id="programme-title">The day, <em>as it unfolds.</em></h2>
+            </div>
+            <div class="programme-filters" data-programme-filters role="group" aria-label="Filter programme by room" hidden></div>
+          </div>
+          <p class="programme-status" data-programme-status role="status" hidden></p>
+          <ol class="programme-list" data-programme-list></ol>
+          <noscript><p>Enable JavaScript to see the latest programme.</p></noscript>
         </div>
       </section>
 
@@ -381,23 +402,42 @@ function packageEnquiryLink(sponsorship: (typeof sponsorshipPackages)[number]) {
               <ul class="partner-tile-grid" aria-label={category.label}>
                 {category.items.map((partner) => (
                   <li class:list={['partner-tile', { 'is-sponsor': category.isSponsor }]}>
-                    <a href={partner.data.url} target="_blank" rel="noopener noreferrer" aria-label={'Visit ' + partner.data.name}>
-                      <span
-                        class="partner-logo-box"
-                        style={partner.data.backgroundColor ? 'background-color:' + partner.data.backgroundColor : undefined}
-                      >
-                        <img
-                          src={partner.data.logo}
-                          alt=""
-                          loading="lazy"
-                          decoding="async"
-                        />
-                      </span>
-                      <span class="partner-caption">
-                        <span class="partner-tile-name">{partner.data.name}</span>
-                        <span class="sponsor-visit" aria-hidden="true">↗</span>
-                      </span>
-                    </a>
+                    {partner.data.url ? (
+                      <a href={partner.data.url} target="_blank" rel="noopener noreferrer" aria-label={'Visit ' + partner.data.name}>
+                        <span
+                          class="partner-logo-box"
+                          style={partner.data.backgroundColor ? 'background-color:' + partner.data.backgroundColor : undefined}
+                        >
+                          <img
+                            src={partner.data.logo}
+                            alt=""
+                            loading="lazy"
+                            decoding="async"
+                          />
+                        </span>
+                        <span class="partner-caption">
+                          <span class="partner-tile-name">{partner.data.name}</span>
+                          <span class="sponsor-visit" aria-hidden="true">↗</span>
+                        </span>
+                      </a>
+                    ) : (
+                      <div class="partner-tile-card">
+                        <span
+                          class="partner-logo-box"
+                          style={partner.data.backgroundColor ? 'background-color:' + partner.data.backgroundColor : undefined}
+                        >
+                          <img
+                            src={partner.data.logo}
+                            alt={partner.data.name}
+                            loading="lazy"
+                            decoding="async"
+                          />
+                        </span>
+                        <span class="partner-caption">
+                          <span class="partner-tile-name">{partner.data.name}</span>
+                        </span>
+                      </div>
+                    )}
                   </li>
                 ))}
               </ul>
@@ -552,11 +592,16 @@ function packageEnquiryLink(sponsorship: (typeof sponsorshipPackages)[number]) {
 
 <script>
   import { initDevcon26HeroSlideshow } from '../../lib/devcon26-hero-slideshow';
+  import { initializeDevcon26Programme } from '../../lib/devcon26-programme';
   import { initDevcon26ScrollReveals } from '../../lib/devcon26-scroll-reveals';
 
   const slideshow = document.querySelector<HTMLElement>('[data-hero-slideshow]');
   const revealPage = document.querySelector<HTMLElement>('.devcon-page');
 
+  initializeDevcon26Programme(
+    document.querySelector<HTMLElement>('[data-programme]'),
+    document.querySelector<HTMLElement>('[data-programme-speakers]'),
+  );
   if (slideshow) initDevcon26HeroSlideshow(slideshow);
   if (revealPage) initDevcon26ScrollReveals(revealPage);
 </script>
@@ -737,6 +782,8 @@ function packageEnquiryLink(sponsorship: (typeof sponsorshipPackages)[number]) {
     text-align: left;
   }
 
+  .hero-date-separator { display: none; }
+
   .hero-actions p {
     order: 1;
     font-size: 12px;
@@ -888,13 +935,12 @@ function packageEnquiryLink(sponsorship: (typeof sponsorshipPackages)[number]) {
     grid-template-columns: 0.85fr 1fr;
     align-items: start;
     gap: clamp(50px, 9vw, 128px);
-    padding-block: 26px 60px;
+    padding-block: 26px 48px;
   }
 
   .programme-photo {
-    position: sticky;
-    top: 28px;
-    margin-top: 35px;
+    position: relative;
+    margin-top: 10px;
     transform: rotate(-2deg);
   }
 
@@ -932,37 +978,575 @@ function packageEnquiryLink(sponsorship: (typeof sponsorshipPackages)[number]) {
     margin-top: 16px;
   }
 
-  .programme-note {
+  .programme-section {
+    padding-block: 12px 56px;
+  }
+
+  .programme {
+    overflow-x: clip;
+    padding-top: 8px;
+  }
+
+  .programme-header {
+    position: sticky;
+    top: var(--programme-sticky-top, 69px);
+    z-index: 20;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 18px 32px;
+    padding-block: 14px;
+    background: var(--dc-paper);
+    border-bottom: 1.5px solid var(--dc-ink);
+  }
+
+  .programme-heading .section-caption {
+    margin-bottom: 10px;
+  }
+
+  .programme-heading h2 {
+    font-size: clamp(32px, 3.6vw, 46px);
+  }
+
+  .programme-filters {
     position: relative;
-    max-width: 380px;
-    margin: 38px 0 0 34px;
-    padding: 30px;
+    isolation: isolate;
+    display: inline-flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+    gap: 4px;
+    padding-block: 2px;
+  }
+
+  .programme-filters[hidden] {
+    display: none;
+  }
+
+  .programme-filters::-webkit-scrollbar {
+    display: none;
+  }
+
+  :global(.programme-filter-indicator) {
+    position: absolute;
+    top: 4px;
+    bottom: 4px;
+    left: 0;
+    z-index: 0;
     border-radius: 6px;
     background: var(--dc-yellow);
-    box-shadow: 0 3px 3px rgb(0 0 0 / 0.03), 0 13px 24px rgb(0 0 0 / 0.06);
-    transform: rotate(3deg);
+    opacity: 0;
+    pointer-events: none;
+    will-change: transform, width;
+    transition:
+      transform 280ms cubic-bezier(0.22, 1, 0.36, 1),
+      width 280ms cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 140ms ease;
   }
 
-  .note-fold {
-    position: absolute;
-    top: 12px;
-    right: 20px;
-    font-size: 32px;
+  :global(.programme-filter-indicator[data-instant='true']) {
+    transition: none;
   }
 
-  .programme-note .section-caption {
-    padding-right: 25px;
-    font-size: var(--dc-text-meta);
+  :global(.programme-filter) {
+    position: relative;
+    z-index: 1;
+    min-height: 40px;
+    padding: 6px 12px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--dc-muted);
+    font: inherit;
+    font-size: var(--dc-text-small);
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: color 180ms var(--dc-ease);
   }
 
-  .programme-note h3 {
-    font-size: 32px;
+  :global(.programme-filter:hover) {
+    color: var(--dc-ink);
   }
 
-  .programme-note > p:last-child {
-    margin-top: 18px;
-    font-size: 14px;
+  :global(.programme-filter.is-active) {
+    color: var(--dc-ink);
+  }
+
+  .programme-status {
+    margin-top: 16px;
+    color: var(--dc-muted);
     line-height: 1.6;
+  }
+
+  .programme-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .programme-list :global(li) {
+    display: grid;
+    grid-template-columns: minmax(156px, 184px) minmax(0, 1fr);
+    align-items: start;
+    gap: 10px 40px;
+    padding: 20px 0;
+    border-top: 1px solid var(--dc-rule);
+  }
+
+  .programme-list :global(li[data-part-start]) {
+    position: relative;
+    margin-top: 36px;
+    padding-top: 22px;
+    border-top: 1.5px solid var(--dc-ink);
+  }
+
+  .programme-list :global(li[data-first-part='true']) {
+    margin-top: 0;
+    border-top: 0;
+  }
+
+  .programme-list :global(li[data-part-start]::before) {
+    content: attr(data-part-start);
+    grid-column: 1 / -1;
+    margin-bottom: 8px;
+    color: var(--dc-pink);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    line-height: 1.3;
+    text-transform: uppercase;
+  }
+
+  .programme-list :global(li[data-slot-kind='break']) {
+    padding-block: 14px;
+  }
+
+  .programme-list :global(li[data-slot-kind='break'] .programme-time) {
+    color: var(--dc-muted);
+    font-weight: 500;
+  }
+
+  .programme-list :global(li[hidden]) {
+    display: none !important;
+  }
+
+  :global(.programme-rail) {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding-top: 2px;
+  }
+
+  .programme-list :global(.programme-time) {
+    color: var(--dc-ink);
+    font-size: 14px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.45;
+  }
+
+  :global(.programme-rail-note) {
+    color: var(--dc-muted);
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1.4;
+  }
+
+  :global(.programme-rail-parallel) {
+    color: var(--dc-pink);
+    font-weight: 600;
+  }
+
+  .programme-list[data-filtered='true'] :global(.programme-rail-parallel) {
+    display: none;
+  }
+
+  :global(.programme-slot-sessions) {
+    display: grid;
+    min-width: 0;
+  }
+
+  :global(.programme-slot-sessions[data-parallel='2']) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  :global(.programme-slot-sessions[data-parallel='3']) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .programme-list[data-filtered='true'] :global(.programme-slot-sessions[data-parallel]) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  :global(.programme-session) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+    gap: 10px 32px;
+    min-width: 0;
+  }
+
+  :global(.programme-slot-sessions:not([data-parallel]) .programme-session[data-has-speakers='true']),
+  .programme-list[data-filtered='true'] :global(.programme-session[data-has-speakers='true']),
+  :global(.programme-slot-sessions:not([data-parallel]) .programme-session[data-has-sponsors='true']),
+  .programme-list[data-filtered='true'] :global(.programme-session[data-has-sponsors='true']) {
+    grid-template-columns: minmax(0, 1fr) minmax(200px, 260px);
+    align-items: center;
+  }
+
+  :global(.programme-slot-sessions[data-parallel]) :global(.programme-session) {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    padding-inline: 24px;
+    border-left: 1px solid var(--dc-rule);
+  }
+
+  :global(.programme-slot-sessions[data-parallel]) :global(.programme-session:first-child) {
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  :global(.programme-slot-sessions[data-parallel]) :global(.programme-session:last-child) {
+    padding-right: 0;
+  }
+
+  .programme-list[data-filtered='true'] :global(.programme-slot-sessions[data-parallel]) :global(.programme-session) {
+    display: grid;
+    height: auto;
+    padding-inline: 0;
+    border-left: 0;
+  }
+
+  :global(.programme-session[hidden]) {
+    display: none !important;
+  }
+
+  :global(.programme-session-main) {
+    min-width: 0;
+  }
+
+  :global(.programme-track-label) {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    margin-bottom: 8px;
+    color: var(--dc-muted);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    line-height: 1.2;
+    text-transform: uppercase;
+  }
+
+  :global(.programme-room-dot) {
+    width: 6px;
+    height: 6px;
+    flex: none;
+    border-radius: 50%;
+    background: var(--dc-ink);
+  }
+
+  :global(.programme-track-label[data-room='main_hall'] .programme-room-dot) {
+    background: var(--dc-pink);
+  }
+
+  :global(.programme-track-label[data-room='room_2'] .programme-room-dot) {
+    background: var(--yellow-dark);
+  }
+
+  :global(.programme-track-label[data-room='room_3'] .programme-room-dot) {
+    background: var(--dc-ink);
+  }
+
+  .programme-list :global(h4) {
+    max-width: 52ch;
+    color: var(--dc-ink);
+    font-family: var(--font-display);
+    font-size: 20px;
+    font-weight: 600;
+    letter-spacing: var(--tracking-heading);
+    line-height: 1.26;
+    text-wrap: pretty;
+  }
+
+  :global(.programme-slot-sessions[data-parallel]) :global(h4) {
+    font-size: 18px;
+    line-height: 1.28;
+  }
+
+  :global(.programme-session[data-type='break'] h4) {
+    color: var(--dc-muted);
+    font-family: var(--font-body);
+    font-size: 16px;
+    font-weight: 600;
+    letter-spacing: 0;
+  }
+
+  :global(.programme-row-sponsors) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 10px;
+  }
+
+  :global(.programme-slot-sessions:not([data-parallel]) .programme-session[data-has-sponsors='true'] .programme-row-sponsors),
+  .programme-list[data-filtered='true'] :global(.programme-session[data-has-sponsors='true'] .programme-row-sponsors) {
+    justify-content: flex-end;
+  }
+
+  :global(.programme-slot-sessions[data-parallel]) :global(.programme-row-sponsors) {
+    margin-top: auto;
+    padding-top: 14px;
+  }
+
+  .programme-list[data-filtered='true'] :global(.programme-slot-sessions[data-parallel]) :global(.programme-row-sponsors) {
+    margin-top: 0;
+    padding-top: 0;
+  }
+
+  :global(.programme-sponsors-label) {
+    color: var(--dc-muted);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+  }
+
+  :global(.programme-sponsor-link) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 30px;
+    padding: 4px 10px;
+    border: 1px solid var(--dc-rule);
+    border-radius: 6px;
+    background: #ffffff;
+    transition: transform 160ms cubic-bezier(0.4, 0, 0.2, 1), border-color 160ms cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  :global(.programme-sponsor-link:hover) {
+    border-color: var(--dc-ink);
+    transform: translateY(-1px);
+  }
+
+  :global(.programme-sponsor-link img) {
+    display: block;
+    width: auto;
+    max-width: 96px;
+    height: 18px;
+    object-fit: contain;
+  }
+
+  :global(.programme-description) {
+    max-width: 58ch;
+    margin-top: 6px;
+    color: var(--dc-muted);
+    font-size: 14.5px;
+    line-height: 1.55;
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+  }
+
+  :global(.programme-description.is-clamped) {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+  }
+
+  :global(.programme-more) {
+    display: inline-flex;
+    align-items: center;
+    margin-top: 6px;
+    padding: 4px 0;
+    border: 0;
+    background: transparent;
+    color: var(--dc-ink);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: underline;
+    text-decoration-color: var(--dc-pink);
+    text-underline-offset: 3px;
+    cursor: pointer;
+  }
+
+  :global(.programme-speakers) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 16px;
+  }
+
+  :global(.programme-slot-sessions[data-parallel]) :global(.programme-speakers) {
+    margin-top: auto;
+    padding-top: 14px;
+  }
+
+  .programme-list[data-filtered='true'] :global(.programme-slot-sessions[data-parallel]) :global(.programme-speakers) {
+    margin-top: 0;
+    padding-top: 0;
+  }
+
+  :global(.programme-speaker) {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    font-size: 14.5px;
+    font-weight: 600;
+    line-height: 1.3;
+  }
+
+  :global(.programme-speaker-name) {
+    color: var(--dc-ink);
+  }
+
+  :global(a.programme-speaker-link) {
+    position: relative;
+    display: inline-block;
+    font-style: italic;
+    text-decoration: none;
+    transition:
+      color 160ms var(--dc-ease),
+      transform 140ms var(--dc-ease);
+  }
+
+  :global(a.programme-speaker-link::after) {
+    content: '';
+    position: absolute;
+    right: 0;
+    bottom: -2px;
+    left: 0;
+    height: 1.5px;
+    background: currentColor;
+    opacity: 0;
+    transform: scaleX(0);
+    transform-origin: left center;
+    transition:
+      transform 220ms var(--dc-ease),
+      opacity 180ms var(--dc-ease);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    :global(a.programme-speaker-link:hover) {
+      color: var(--dc-pink);
+      transform: translateY(-1px);
+    }
+
+    :global(a.programme-speaker-link:hover::after) {
+      opacity: 1;
+      transform: scaleX(1);
+    }
+
+    :global(.programme-speaker:has(a.programme-speaker-link):hover .speaker-avatar) {
+      transform: scale(1.06);
+    }
+  }
+
+  :global(a.programme-speaker-link:active) {
+    transform: scale(0.97);
+  }
+
+  :global(a.programme-speaker-link:focus-visible) {
+    color: var(--dc-pink);
+    outline: 2px solid var(--dc-pink);
+    outline-offset: 2px;
+    border-radius: 3px;
+  }
+
+  :global(a.programme-speaker-link:focus-visible::after) {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :global(a.programme-speaker-link),
+    :global(a.programme-speaker-link::after),
+    :global(.speaker-avatar) {
+      transition: none;
+    }
+
+    :global(a.programme-speaker-link:hover),
+    :global(a.programme-speaker-link:active),
+    :global(.programme-speaker:has(a.programme-speaker-link):hover .speaker-avatar) {
+      transform: none;
+    }
+  }
+
+  :global(.speaker-avatar) {
+    display: inline-grid;
+    width: 44px;
+    height: 44px;
+    flex: none;
+    place-items: center;
+    overflow: hidden;
+    border-radius: 50%;
+    background: var(--dc-paper-light);
+    outline: 1px solid rgba(17, 17, 17, 0.12);
+    outline-offset: -1px;
+    transition: transform 180ms var(--dc-ease);
+  }
+
+  :global(.speaker-avatar-lg) {
+    width: 114px;
+    height: 114px;
+    border-radius: 50%;
+  }
+
+  :global(.speaker-avatar img) {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center 20%;
+  }
+
+  :global(.speaker-avatar-fallback) {
+    display: grid;
+    width: 100%;
+    height: 100%;
+    place-items: center;
+    color: var(--dc-ink);
+    font-family: var(--font-display);
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    line-height: 1;
+    user-select: none;
+  }
+
+  :global(.speaker-avatar-fallback-lg) {
+    font-size: 31px;
+  }
+
+  :global(.speaker-avatar-fallback[data-avatar-tone='sand']) {
+    background: #eae2cd;
+    color: #3a3122;
+  }
+
+  :global(.speaker-avatar-fallback[data-avatar-tone='blush']) {
+    background: #f3dce6;
+    color: #5d1839;
+  }
+
+  :global(.speaker-avatar-fallback[data-avatar-tone='ochre']) {
+    background: #f2e9be;
+    color: #4a3f12;
+  }
+
+  :global(.speaker-avatar-fallback[data-avatar-tone='sage']) {
+    background: #dfe5d7;
+    color: #293624;
+  }
+
+  :global(.speaker-avatar-fallback[data-avatar-tone='stone']) {
+    background: #e4e1d8;
+    color: #2e2d29;
   }
 
   .speakers-section {
@@ -989,82 +1573,41 @@ function packageEnquiryLink(sponsorship: (typeof sponsorshipPackages)[number]) {
     gap: 20px;
   }
 
-  .speaker-grid {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 36px;
-    margin: 50px 35px 0;
-    align-items: start;
-  }
-
-  .speaker-card:nth-child(2) {
-    margin-top: 62px;
-  }
-
-  .speaker-card:nth-child(3) {
-    margin-top: 20px;
-  }
-
-  .speaker-placeholder {
-    position: relative;
-    display: flex;
-    aspect-ratio: 1.08;
-    flex-direction: column;
-    justify-content: space-between;
-    overflow: hidden;
-    padding: 23px;
-    border-radius: 8px;
-    background: var(--dc-ink);
-    color: var(--dc-paper-light);
-  }
-
-  .speaker-number {
-    font-size: var(--dc-text-meta);
-    font-weight: 600;
-  }
-
-  .speaker-art {
-    position: absolute;
-    align-self: center;
-    top: 18%;
-    width: 58%;
-    max-width: 160px;
-    height: auto;
-    color: var(--dc-yellow);
-    pointer-events: none;
-    transform: rotate(-10deg);
-  }
-
-  .speaker-card:nth-child(2) .speaker-placeholder {
-    background: var(--dc-yellow);
-    color: var(--dc-ink);
-  }
-
-  .speaker-card:nth-child(2) .speaker-art {
-    color: var(--dc-ink);
-    transform: rotate(8deg);
-  }
-
-  .speaker-card:nth-child(3) .speaker-art {
-    color: oklch(0.76 0.14 354);
-    transform: rotate(-4deg);
-  }
-
-  .speaker-placeholder small {
-    position: relative;
-    font-size: var(--dc-text-meta);
-  }
-
-  .speaker-status {
-    margin-top: 18px;
+  .speakers-status {
+    margin-top: 32px;
     color: var(--dc-muted);
-    font-size: var(--dc-text-meta);
+    line-height: 1.6;
   }
 
-  .speaker-card h3 {
-    margin-top: 7px;
-    font-size: var(--dc-text-card);
-    letter-spacing: var(--tracking-heading);
+  .speaker-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+    gap: 16px 28px;
+    margin: 40px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .speaker-list :global(li) {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    padding: 18px 0;
+    border-top: 1px solid currentColor;
+    font-family: var(--font-display);
+    font-size: 20px;
+    font-weight: 600;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+  }
+
+  .speaker-list :global(img) {
+    width: 100%;
+    height: 100%;
+    flex: none;
+    border-radius: 50%;
+    object-fit: cover;
+    object-position: center 20%;
   }
 
   .location-section {
@@ -1514,7 +2057,8 @@ function packageEnquiryLink(sponsorship: (typeof sponsorshipPackages)[number]) {
     padding: 0;
   }
 
-  .partner-tile a {
+  .partner-tile a,
+  .partner-tile .partner-tile-card {
     display: flex;
     flex-direction: column;
     gap: 9px;
@@ -2126,11 +2670,6 @@ function packageEnquiryLink(sponsorship: (typeof sponsorshipPackages)[number]) {
       gap: 38px;
     }
 
-    .speaker-grid {
-      gap: 25px;
-      margin-inline: 0;
-    }
-
     .sponsors-section {
       column-gap: 40px;
     }
@@ -2150,6 +2689,45 @@ function packageEnquiryLink(sponsorship: (typeof sponsorshipPackages)[number]) {
   }
 
   @media (max-width: 960px) {
+    .programme-list :global(li) {
+      grid-template-columns: minmax(132px, 152px) minmax(0, 1fr);
+      gap: 10px 24px;
+    }
+
+    :global(.programme-slot-sessions:not([data-parallel]) .programme-session[data-has-speakers='true']),
+    .programme-list[data-filtered='true'] :global(.programme-session[data-has-speakers='true']),
+    :global(.programme-slot-sessions:not([data-parallel]) .programme-session[data-has-sponsors='true']),
+    .programme-list[data-filtered='true'] :global(.programme-session[data-has-sponsors='true']) {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 12px;
+    }
+
+    :global(.programme-slot-sessions:not([data-parallel]) .programme-session[data-has-sponsors='true'] .programme-row-sponsors),
+    .programme-list[data-filtered='true'] :global(.programme-session[data-has-sponsors='true'] .programme-row-sponsors) {
+      justify-content: flex-start;
+    }
+
+    :global(.programme-slot-sessions[data-parallel]) :global(.programme-row-sponsors) {
+      padding-top: 10px;
+    }
+
+    :global(.programme-slot-sessions[data-parallel='3']) {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 20px;
+    }
+
+    :global(.programme-slot-sessions[data-parallel='3']) :global(.programme-session) {
+      height: auto;
+      padding: 0 0 20px;
+      border-left: 0;
+      border-bottom: 1px solid var(--dc-rule);
+    }
+
+    :global(.programme-slot-sessions[data-parallel='3']) :global(.programme-session:last-child) {
+      padding-bottom: 0;
+      border-bottom: 0;
+    }
+
     section[id] {
       scroll-margin-top: 84px;
     }
@@ -2352,10 +2930,89 @@ function packageEnquiryLink(sponsorship: (typeof sponsorshipPackages)[number]) {
       margin-top: 20px;
     }
 
-    .programme-note {
-      max-width: calc(100% - 20px);
-      margin: 30px 0 0 10px;
-      padding: 26px;
+    .programme {
+      padding-top: 4px;
+    }
+
+    .programme-header {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 10px;
+      padding-block: 12px 8px;
+    }
+
+    .programme-filters {
+      display: flex;
+      width: 100%;
+      justify-content: center;
+      justify-content: safe center;
+      gap: 2px;
+    }
+
+    :global(.programme-filter) {
+      min-height: 40px;
+      padding: 6px 11px;
+      font-size: 14px;
+    }
+
+    :global(.programme-slot-sessions[data-parallel='2']),
+    :global(.programme-slot-sessions[data-parallel='3']) {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 18px;
+    }
+
+    :global(.programme-slot-sessions[data-parallel]) :global(.programme-session) {
+      height: auto;
+      padding: 0 0 0 14px;
+      border-bottom: 0;
+      border-left: 2px solid var(--dc-rule);
+    }
+
+    :global(.programme-slot-sessions[data-parallel]) :global(.programme-session:first-child) {
+      padding-left: 14px;
+      border-left: 2px solid var(--dc-rule);
+    }
+
+    .programme-list[data-filtered='true'] :global(.programme-slot-sessions[data-parallel]) :global(.programme-session),
+    .programme-list[data-filtered='true'] :global(.programme-slot-sessions[data-parallel]) :global(.programme-session:first-child) {
+      padding-left: 0;
+      border-left: 0;
+    }
+
+    :global(.programme-slot-sessions[data-parallel]) :global(.programme-speakers) {
+      padding-top: 10px;
+    }
+
+    .programme-list :global(li) {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 10px;
+      padding: 18px 0;
+    }
+
+    .programme-list :global(li[data-part-start]) {
+      margin-top: 28px;
+      padding-top: 18px;
+    }
+
+    .programme-list :global(li[data-first-part='true']) {
+      margin-top: 0;
+    }
+
+    :global(.programme-rail) {
+      flex-direction: row;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 4px 12px;
+      padding-top: 0;
+    }
+
+    .programme-list :global(.programme-time) {
+      font-size: 13px;
+    }
+
+    .programme-list :global(h4) {
+      font-size: 19px;
     }
 
     .speakers-section {
@@ -2367,54 +3024,9 @@ function packageEnquiryLink(sponsorship: (typeof sponsorshipPackages)[number]) {
       gap: 22px;
     }
 
-    .speaker-grid {
+    .speaker-list {
       grid-template-columns: minmax(0, 1fr);
-      gap: 24px;
-      margin: 30px 0 0;
-    }
-
-    .speaker-card,
-    .speaker-card:nth-child(2),
-    .speaker-card:nth-child(3) {
-      display: grid;
-      grid-template-columns: 112px minmax(0, 1fr);
-      grid-template-rows: 1fr 1fr;
-      gap: 6px 18px;
-      margin: 0;
-    }
-
-    .speaker-placeholder {
-      grid-row: 1 / 3;
-      aspect-ratio: 1;
-      padding: 12px;
-    }
-
-    .speaker-number {
-      font-size: 12px;
-    }
-
-    .speaker-art {
-      top: 28%;
-      width: 58%;
-      max-width: 72px;
-    }
-
-    .speaker-placeholder small {
-      display: none;
-    }
-
-    .speaker-status {
-      align-self: end;
-      margin: 0;
-      font-size: 13px;
-      line-height: 1.4;
-    }
-
-    .speaker-card h3 {
-      align-self: start;
-      margin: 0;
-      font-size: 20px;
-      line-height: 1.2;
+      margin-top: 30px;
     }
 
     .location-section {

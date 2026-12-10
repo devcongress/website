@@ -385,7 +385,8 @@ const site        = siteEntries[0]!.data;
   [data-home-events-grid] > .meetup-card .meetup-desc,
   #events-list-view .event-card .event-desc {
     display: -webkit-box;
-    flex: 1;
+    flex: 0 0 auto;
+    max-block-size: 3lh;
     overflow: hidden;
     color: var(--text-mid);
     font-size: var(--text-sm);
@@ -405,10 +406,40 @@ const site        = siteEntries[0]!.data;
     margin-top: auto;
     pointer-events: auto;
   }
+  [data-home-events-grid] > .meetup-card .meetup-card-actions {
+    min-width: 0;
+    flex-wrap: nowrap;
+    gap: var(--s2);
+  }
+  [data-home-events-grid] > .meetup-card .meetup-card-actions .meetup-cta {
+    display: inline-flex;
+    min-width: 0;
+    min-height: 44px;
+    flex: 1 1 0;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 8px 10px;
+  }
+  [data-home-events-grid] > .meetup-card .meetup-cta-label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  [data-home-events-grid] > .meetup-card .meetup-cta svg { flex: none; }
   [data-home-events-grid] > .meetup-card .meetup-cta,
   #events-list-view .event-card .event-cta {
     align-self: auto;
     margin-top: 0;
+  }
+  #events-list-view .event-card .event-card-actions .event-cta {
+    min-height: 48px;
+    justify-content: center;
+  }
+  #events-list-view .event-card .event-card-actions > .calendar-subscribe-control {
+    position: relative;
+    width: auto;
   }
   #events-list-view .events-grid {
     display: grid;
@@ -418,6 +449,14 @@ const site        = siteEntries[0]!.data;
   #events-list-view[hidden],
   #events-calendar-view[hidden],
   #event-detail-view[hidden] { display: none !important; }
+
+  @media (max-width: 640px) {
+    #events-list-view .event-card .event-card-actions > .event-cta,
+    #events-list-view .event-card .event-card-actions > .calendar-subscribe-control,
+    #events-list-view .event-card .event-card-actions > .calendar-subscribe-control .event-cta {
+      width: 100%;
+    }
+  }
 
   @media (hover: hover) and (pointer: fine) {
     [data-home-events-grid] > .meetup-card.card:hover,

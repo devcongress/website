@@ -287,10 +287,15 @@ const openingSession = specialProgramme.list.children[0].children[1].children[0]
 const keynoteSession = specialProgramme.list.children[1].children[1].children[0];
 
 assert.equal(openingSession.children[1].children[0].children[0].children[0].src, '/images/speakers/moderator.jpg');
-assert.equal(openingSession.children[1].children[0].children[1].textContent, 'Moderator');
+assert.equal(openingSession.children[1].children[0].children[1].children[0].tag, 'a');
+assert.equal(openingSession.children[1].children[0].children[1].children[0].href, 'https://www.linkedin.com/in/angelaasante/');
+assert.equal(openingSession.children[1].children[0].children[1].children[0].textContent, 'Angela Akua Asante');
+assert.equal(openingSession.children[1].children[0].children[1].children[1].textContent, 'Moderator');
 assert.equal(keynoteSession.attributes['data-keynote'], 'true');
 assert.equal(keynoteSession.children[1].children[0].children[0].children[0].src, '/images/speakers/dr-elsie-kauffman.jpg');
-assert.equal(specialSpeakers.list.children[0].children[1].textContent, 'Moderator');
+assert.equal(keynoteSession.children[1].children[0].children[1].tag, 'a');
+assert.equal(keynoteSession.children[1].children[0].children[1].href, 'https://www.linkedin.com/in/elsie-effah-kaufmann/');
+assert.equal(specialSpeakers.list.children[0].children[1].textContent, 'Angela Akua Asante');
 assert.equal(specialSpeakers.list.children[1].attributes['data-keynote-speaker'], 'true');
 assert.equal(specialSpeakers.list.children[1].children[1].textContent, 'Dr Elsie Kauffman');
 
@@ -383,8 +388,12 @@ const keynoteNameEl = bioSlots[1].children[1].children[0].children[1].children[0
 const edemNameEl = bioSlots[2].children[1].children[0].children[1].children[0].children[1];
 const otherNameEl = bioSlots[2].children[1].children[0].children[1].children[1].children[1];
 
-assert.equal(modNameEl.tag, 'span');
-assert.equal(keynoteNameEl.tag, 'span');
+assert.equal(modNameEl.children[0].tag, 'a');
+assert.equal(modNameEl.children[0].href, 'https://www.linkedin.com/in/angelaasante/');
+assert.equal(modNameEl.children[0].textContent, 'Angela Akua Asante');
+assert.equal(modNameEl.children[1].textContent, 'Moderator');
+assert.equal(keynoteNameEl.tag, 'a');
+assert.equal(keynoteNameEl.href, 'https://www.linkedin.com/in/elsie-effah-kaufmann/');
 assert.equal(edemNameEl.tag, 'a');
 assert.equal(edemNameEl.href, '#speaker-bio-edem-1');
 assert.equal(otherNameEl.tag, 'span');

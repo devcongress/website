@@ -2,13 +2,14 @@
 import { defineConfig } from 'astro/config';
 import { localAttendanceRelay } from './scripts/local-attendance-relay.mjs';
 import { localCfpProxy } from './scripts/local-cfp-proxy.mjs';
+import { localProgrammeProxy } from './scripts/local-programme-proxy.mjs';
 
 export default defineConfig({
   site: 'https://devcongress.org',
   base: '/',
   output: 'static',
   vite: {
-    plugins: [localCfpProxy(), localAttendanceRelay()],
+    plugins: [localCfpProxy(), localAttendanceRelay(), localProgrammeProxy()],
   },
   markdown: {
     syntaxHighlight: false,

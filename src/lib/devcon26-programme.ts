@@ -47,7 +47,13 @@ const programmeSchema = z.object({
 
 type ProgrammeRow = z.infer<typeof programmeRowSchema>;
 type ProgrammeSponsor = z.infer<typeof programmeSponsorSchema>;
-type SpeakerEntry = { id: string; name: string; photoUrl: string | null };
+type SpeakerEntry = {
+  id: string;
+  name: string;
+  photoUrl: string | null;
+  role?: string | null;
+  externalUrl?: string | null;
+};
 
 type SpeakerBioTarget = {
   spread: HTMLElement;
@@ -229,6 +235,20 @@ function findSpeakerBioTarget(speaker: SpeakerEntry): SpeakerBioTarget | null {
 }
 
 function createSpeakerNameElement(speaker: SpeakerEntry, linkToBio: boolean): HTMLElement {
+  const externalHref = safeExternalUrl(speaker.externalUrl);
+
+  if (externalHref) {
+    const link = document.createElement('a');
+
+    link.className = 'programme-speaker-name programme-speaker-link';
+    link.href = externalHref;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.textContent = speaker.name;
+
+    return link;
+  }
+
   const target = linkToBio ? findSpeakerBioTarget(speaker) : null;
 
   if (!target) {
@@ -318,29 +338,49 @@ function groupRowsIntoSlots(rows: ProgrammeRow[]): ProgrammeSlot[] {
 
 function rowSpeakers(row: ProgrammeRow): SpeakerEntry[] {
   if (row.speakers.length > 0) {
-    return row.speakers.map((speaker) => (
-      !speaker.photoUrl && (isKeynoteRow(row) || /elsie\s+kauffman/i.test(speaker.name))
-        ? { ...speaker, photoUrl: '/images/speakers/dr-elsie-kauffman.jpg' }
-        : speaker
-    ));
+    return row.speakers.map((speaker) => {
+      const isKeynoteSpeaker = isKeynoteRow(row) || /elsie\s+kauffman/i.test(speaker.name);
+
+      if (!isKeynoteSpeaker) return speaker;
+
+      return {
+        ...speaker,
+        photoUrl: speaker.photoUrl || '/images/speakers/dr-elsie-kauffman.jpg',
+        externalUrl: 'https://www.linkedin.com/in/elsie-effah-kaufmann/',
+      };
+    });
   }
 
   const fallback = row.speaker?.trim();
 
   if (fallback) {
-    const photoUrl = isKeynoteRow(row) || /elsie\s+kauffman/i.test(fallback)
-      ? '/images/speakers/dr-elsie-kauffman.jpg'
-      : null;
+    const isKeynoteSpeaker = isKeynoteRow(row) || /elsie\s+kauffman/i.test(fallback);
 
-    return [{ id: `name:${fallback.toLowerCase()}`, name: fallback, photoUrl }];
+    return [{
+      id: `name:${fallback.toLowerCase()}`,
+      name: fallback,
+      photoUrl: isKeynoteSpeaker ? '/images/speakers/dr-elsie-kauffman.jpg' : null,
+      externalUrl: isKeynoteSpeaker ? 'https://www.linkedin.com/in/elsie-effah-kaufmann/' : null,
+    }];
   }
 
   if (isOpeningRow(row)) {
-    return [{ id: 'website:moderator', name: 'Moderator', photoUrl: '/images/speakers/moderator.jpg' }];
+    return [{
+      id: 'website:moderator',
+      name: 'Angela Akua Asante',
+      role: 'Moderator',
+      photoUrl: '/images/speakers/moderator.jpg',
+      externalUrl: 'https://www.linkedin.com/in/angelaasante/',
+    }];
   }
 
   if (isKeynoteRow(row)) {
-    return [{ id: 'website:keynote-elsie-kauffman', name: 'Dr Elsie Kauffman', photoUrl: '/images/speakers/dr-elsie-kauffman.jpg' }];
+    return [{
+      id: 'website:keynote-elsie-kauffman',
+      name: 'Dr Elsie Kauffman',
+      photoUrl: '/images/speakers/dr-elsie-kauffman.jpg',
+      externalUrl: 'https://www.linkedin.com/in/elsie-effah-kaufmann/',
+    }];
   }
 
   return [];
@@ -694,8 +734,19 @@ export async function initializeDevcon26Programme(root: HTMLElement | null, spea
             const name = createSpeakerNameElement(speaker, !isExcludedFromBioLink);
 
             person.className = 'programme-speaker';
-            person.append(createSpeakerAvatar(speaker, 'sm'), name);
-            if (!isExcludedFromBioLink) speakerNameSlots.push({ person, speaker });
+            if (speaker.role) {
+              const textWrap = document.createElement('span');
+              const roleEl = document.createElement('span');
+
+              textWrap.className = 'programme-speaker-text';
+              roleEl.className = 'programme-speaker-role';
+              roleEl.textContent = speaker.role;
+              textWrap.append(name, roleEl);
+              person.append(createSpeakerAvatar(speaker, 'sm'), textWrap);
+            } else {
+              person.append(createSpeakerAvatar(speaker, 'sm'), name);
+            }
+            if (!isExcludedFromBioLink && !speaker.externalUrl) speakerNameSlots.push({ person, speaker });
             speakers.append(person);
           }
 

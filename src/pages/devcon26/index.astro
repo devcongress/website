@@ -135,7 +135,7 @@ const devconPartnerCategories = [
     label: 'Sponsors',
     description: 'Backing the venue, accessibility, and full-day conference experience.',
     isSponsor: true,
-    items: ['paystack', 'wewire', 'ghana_digital_centres', 'dekka', 'reluinteractives']
+    items: ['paystack', 'wewire', 'ghana_digital_centres', 'dekka', 'reluinteractives', 'appyl']
       .map((id) => partnerById.get(id))
       .filter((partner): partner is NonNullable<typeof partner> => Boolean(partner)),
   },
@@ -163,6 +163,7 @@ const pastSponsorExcludedIds = new Set([
   'amalitech',
   'dekka',
   'reluinteractives',
+  'appyl',
   'wewire',
   'ghana_digital_centres',
   'slightly_techie',
@@ -597,6 +598,67 @@ function packageEnquiryLink(sponsorship: (typeof sponsorshipPackages)[number]) {
 
   const slideshow = document.querySelector<HTMLElement>('[data-hero-slideshow]');
   const revealPage = document.querySelector<HTMLElement>('.devcon-page');
+
+  function preserveDevcon26HashAnchor() {
+    const programmeList = document.querySelector<HTMLElement>('[data-programme-list]');
+    const speakersList = document.querySelector<HTMLElement>('[data-speakers-list]');
+
+    if (!programmeList && !speakersList) return;
+
+    let userScrolled = false;
+    let activeHash = window.location.hash;
+    let frame = 0;
+
+    const getTarget = () => {
+      if (!activeHash || activeHash === '#') return null;
+
+      try {
+        const id = decodeURIComponent(activeHash.slice(1));
+
+        return document.getElementById(id);
+      } catch {
+        return null;
+      }
+    };
+
+    const realign = () => {
+      if (userScrolled) return;
+      const target = getTarget();
+
+      if (!target) return;
+      window.cancelAnimationFrame(frame);
+      frame = window.requestAnimationFrame(() => {
+        if (!userScrolled) target.scrollIntoView({ behavior: 'auto', block: 'start' });
+      });
+    };
+
+    const pauseForUserScroll = () => {
+      userScrolled = true;
+      window.cancelAnimationFrame(frame);
+    };
+
+    const observer = new MutationObserver(realign);
+
+    if (programmeList) observer.observe(programmeList, { childList: true });
+    if (speakersList) observer.observe(speakersList, { childList: true });
+
+    window.addEventListener('hashchange', () => {
+      activeHash = window.location.hash;
+      userScrolled = false;
+    });
+
+    window.addEventListener('wheel', pauseForUserScroll, { passive: true });
+    window.addEventListener('touchmove', pauseForUserScroll, { passive: true });
+    window.addEventListener('keydown', (event) => {
+      if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '].includes(event.key)) pauseForUserScroll();
+    });
+
+    window.setTimeout(() => {
+      observer.disconnect();
+    }, 8000);
+  }
+
+  preserveDevcon26HashAnchor();
 
   initializeDevcon26Programme(
     document.querySelector<HTMLElement>('[data-programme]'),

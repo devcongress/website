@@ -855,6 +855,7 @@ if (pastSponsorsSection) {
 }
 assert.ok(html.includes('download="DevCon26 Sponsorship Packages.pdf"'));
 assert.ok(html.includes('19 December 2026'));
+assert.ok(html.includes('08:00 AM GMT'));
 assert.match(homeHtml, /<div class="hero-conference-meta"[^>]*>[\s\S]*?<time datetime="2026-12-19"[^>]*>19 December 2026<\/time>/, 'Homepage hero publishes the confirmed DevCon26 date');
 assert.ok(!/keynote|700 attendees/i.test(html));
 

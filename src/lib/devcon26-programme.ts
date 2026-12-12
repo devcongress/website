@@ -65,6 +65,13 @@ type SpeakerNameSlot = {
   speaker: SpeakerEntry;
 };
 
+type SponsorRowSlot = {
+  session: HTMLElement;
+  sponsorIds: string[];
+};
+
+const HEX_BG_PATTERN = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
+
 type ProgrammeSlot = {
   key: string;
   time: string;
@@ -76,6 +83,8 @@ function safeHttpUrl(value: string | null): string | null {
 
   try {
     const url = new URL(value);
+
+    if (url.username || url.password) return null;
 
     return url.protocol === 'https:' || url.protocol === 'http:' ? url.href : null;
   } catch {
@@ -309,6 +318,67 @@ function safeExternalUrl(value: string | null | undefined): string | null {
   if (!value) return null;
 
   return safeHttpUrl(value);
+}
+
+function renderSessionSponsors(
+  session: HTMLElement,
+  sponsorIds: readonly string[],
+  sponsorMap: ReadonlyMap<string, ProgrammeSponsor>,
+): void {
+  const existing = session.querySelector('.programme-row-sponsors');
+
+  if (existing) existing.remove();
+  session.removeAttribute('data-has-sponsors');
+
+  const matchedSponsors = sponsorIds
+    .map((id) => sponsorMap.get(id))
+    .filter((sponsor): sponsor is ProgrammeSponsor => Boolean(sponsor));
+
+  if (!matchedSponsors.length) return;
+
+  const logoHolders: HTMLElement[] = [];
+
+  for (const sponsor of matchedSponsors) {
+    const href = safeExternalUrl(sponsor.url);
+    const logoSrc = safeLogoUrl(sponsor.logo);
+
+    if (!logoSrc) continue;
+
+    const holder = href ? document.createElement('a') : document.createElement('span');
+    const logo = document.createElement('img');
+
+    holder.className = 'programme-sponsor-link';
+    if (href) {
+      const anchor = holder as HTMLAnchorElement;
+
+      anchor.href = href;
+      anchor.target = '_blank';
+      anchor.rel = 'noopener noreferrer';
+      anchor.setAttribute('aria-label', `Supported by ${sponsor.name} (opens in a new tab)`);
+    }
+    if (sponsor.backgroundColor && HEX_BG_PATTERN.test(sponsor.backgroundColor.trim())) {
+      holder.style.backgroundColor = sponsor.backgroundColor.trim();
+    }
+
+    logo.src = logoSrc;
+    logo.alt = sponsor.name;
+    logo.loading = 'lazy';
+    logo.decoding = 'async';
+    holder.append(logo);
+    logoHolders.push(holder);
+  }
+
+  if (!logoHolders.length) return;
+
+  const sponsorsWrap = document.createElement('div');
+  const label = document.createElement('span');
+
+  session.setAttribute('data-has-sponsors', 'true');
+  sponsorsWrap.className = 'programme-row-sponsors';
+  label.className = 'programme-sponsors-label';
+  label.textContent = 'Supported by';
+  sponsorsWrap.append(label, ...logoHolders);
+  session.append(sponsorsWrap);
 }
 
 function groupRowsIntoSlots(rows: ProgrammeRow[]): ProgrammeSlot[] {
@@ -612,6 +682,7 @@ export async function initializeDevcon26Programme(root: HTMLElement | null, spea
     );
     const fragment = document.createDocumentFragment();
     const speakerNameSlots: SpeakerNameSlot[] = [];
+    const sponsorRowSlots: SponsorRowSlot[] = [];
 
     for (const slot of slots) {
       const item = document.createElement('li');
@@ -753,52 +824,9 @@ export async function initializeDevcon26Programme(root: HTMLElement | null, spea
           session.append(speakers);
         }
 
-        const matchedSponsors = (row.sponsorIds ?? [])
-          .map((id) => sponsorMap.get(id))
-          .filter((sponsor): sponsor is ProgrammeSponsor => Boolean(sponsor));
-
-        if (matchedSponsors.length) {
-          const logoHolders: HTMLElement[] = [];
-
-          for (const sponsor of matchedSponsors) {
-            const href = safeExternalUrl(sponsor.url);
-            const logoSrc = safeLogoUrl(sponsor.logo);
-
-            if (!logoSrc) continue;
-
-            const holder = href ? document.createElement('a') : document.createElement('span');
-            const logo = document.createElement('img');
-
-            holder.className = 'programme-sponsor-link';
-            if (href) {
-              const anchor = holder as HTMLAnchorElement;
-
-              anchor.href = href;
-              anchor.target = '_blank';
-              anchor.rel = 'noopener noreferrer';
-              anchor.setAttribute('aria-label', `Supported by ${sponsor.name} (opens in a new tab)`);
-            }
-            if (sponsor.backgroundColor) holder.style.backgroundColor = sponsor.backgroundColor;
-
-            logo.src = logoSrc;
-            logo.alt = sponsor.name;
-            logo.loading = 'lazy';
-            logo.decoding = 'async';
-            holder.append(logo);
-            logoHolders.push(holder);
-          }
-
-          if (logoHolders.length) {
-            const sponsorsWrap = document.createElement('div');
-            const label = document.createElement('span');
-
-            session.setAttribute('data-has-sponsors', 'true');
-            sponsorsWrap.className = 'programme-row-sponsors';
-            label.className = 'programme-sponsors-label';
-            label.textContent = 'Supported by';
-            sponsorsWrap.append(label, ...logoHolders);
-            session.append(sponsorsWrap);
-          }
+        if (row.sponsorIds?.length) {
+          sponsorRowSlots.push({ session, sponsorIds: [...row.sponsorIds] });
+          renderSessionSponsors(session, row.sponsorIds, sponsorMap);
         }
 
         sessionsWrap.append(session);
@@ -864,6 +892,16 @@ export async function initializeDevcon26Programme(root: HTMLElement | null, spea
           if (currentName.tagName !== nextName.tagName || currentName.getAttribute('href') !== nextName.getAttribute('href')) {
             currentName.replaceWith(nextName);
           }
+        }
+      });
+    }
+
+    if (sponsorRowSlots.length > 0 && typeof document.addEventListener === 'function') {
+      document.addEventListener('devcon26:sponsors-updated', () => {
+        const refreshedSponsors = parseProgrammeSponsors(root);
+
+        for (const slot of sponsorRowSlots) {
+          renderSessionSponsors(slot.session, slot.sponsorIds, refreshedSponsors);
         }
       });
     }

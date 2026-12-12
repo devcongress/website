@@ -4,6 +4,14 @@ import Base from '../../layouts/Base.astro';
 import Devcon26HomeLink from '../../components/Devcon26HomeLink.astro';
 import AttendanceCounter from '../../components/AttendanceCounter.astro';
 import Devcon26SpeakersSection from '../../components/Devcon26SpeakersSection.astro';
+import {
+  DEFAULT_EMS_API_ORIGIN,
+  safeSponsorBackgroundColor,
+  safeSponsorWebsiteUrl,
+  sponsorsFingerprint,
+  type Devcon26Sponsor,
+  type Devcon26SponsorCategory,
+} from '../../lib/devcon26-sponsors';
 
 const heroScenes = [
   {
@@ -183,6 +191,20 @@ const programmePartners = devconPartnerCategories.flatMap((category) =>
     backgroundColor: partner.data.backgroundColor ?? null,
   })),
 );
+
+const sponsorsApiOrigin = import.meta.env.PUBLIC_DEVCON26_API_ORIGIN?.trim() || DEFAULT_EMS_API_ORIGIN;
+const initialDevconSponsors: Devcon26Sponsor[] = devconPartnerCategories.flatMap((category) =>
+  category.items.map((partner) => ({
+    id: partner.id,
+    category: category.id as Devcon26SponsorCategory,
+    name: partner.data.name,
+    url: safeSponsorWebsiteUrl(partner.data.url),
+    backgroundColor: safeSponsorBackgroundColor(partner.data.backgroundColor),
+    logoUrl: partner.data.logo,
+    logoVersion: null,
+  })),
+);
+const initialSponsorsFingerprint = sponsorsFingerprint(initialDevconSponsors);
 
 const sponsorshipPackages = [
   {
@@ -393,7 +415,13 @@ function packageEnquiryLink(sponsorship: (typeof sponsorshipPackages)[number]) {
           <p class="sponsors-lead">Partners help keep this space open: a place for Ghana’s technology community to meet collaborators, exchange ideas, and take their work further.</p>
         </div>
 
-        <div class="partner-chapters" aria-label="DevCon26 sponsors and partners">
+        <div
+          class="partner-chapters"
+          aria-label="DevCon26 sponsors and partners"
+          data-partner-chapters
+          data-api-origin={sponsorsApiOrigin}
+          data-initial-sponsors-fingerprint={initialSponsorsFingerprint}
+        >
           {devconPartnerCategories.map((category) => (
             <section class:list={['partner-chapter', { 'is-sponsor-chapter': category.isSponsor }]} aria-labelledby={'partner-cat-' + category.id}>
               <div class="partner-chapter-meta">
@@ -595,6 +623,16 @@ function packageEnquiryLink(sponsorship: (typeof sponsorshipPackages)[number]) {
   import { initDevcon26HeroSlideshow } from '../../lib/devcon26-hero-slideshow';
   import { initializeDevcon26Programme } from '../../lib/devcon26-programme';
   import { initDevcon26ScrollReveals } from '../../lib/devcon26-scroll-reveals';
+  import {
+    DEFAULT_EMS_API_ORIGIN,
+    DEVCON26_SPONSOR_CHAPTERS,
+    fetchDevcon26Sponsors,
+    safeSponsorBackgroundColor,
+    safeSponsorLogoUrl,
+    safeSponsorWebsiteUrl,
+    sponsorsFingerprint,
+    type Devcon26Sponsor,
+  } from '../../lib/devcon26-sponsors';
 
   const slideshow = document.querySelector<HTMLElement>('[data-hero-slideshow]');
   const revealPage = document.querySelector<HTMLElement>('.devcon-page');
@@ -602,8 +640,9 @@ function packageEnquiryLink(sponsorship: (typeof sponsorshipPackages)[number]) {
   function preserveDevcon26HashAnchor() {
     const programmeList = document.querySelector<HTMLElement>('[data-programme-list]');
     const speakersList = document.querySelector<HTMLElement>('[data-speakers-list]');
+    const partnerChapters = document.querySelector<HTMLElement>('[data-partner-chapters]');
 
-    if (!programmeList && !speakersList) return;
+    if (!programmeList && !speakersList && !partnerChapters) return;
 
     let userScrolled = false;
     let activeHash = window.location.hash;
@@ -641,6 +680,7 @@ function packageEnquiryLink(sponsorship: (typeof sponsorshipPackages)[number]) {
 
     if (programmeList) observer.observe(programmeList, { childList: true });
     if (speakersList) observer.observe(speakersList, { childList: true });
+    if (partnerChapters) observer.observe(partnerChapters, { childList: true, subtree: true });
 
     window.addEventListener('hashchange', () => {
       activeHash = window.location.hash;
@@ -664,6 +704,159 @@ function packageEnquiryLink(sponsorship: (typeof sponsorshipPackages)[number]) {
     document.querySelector<HTMLElement>('[data-programme]'),
     document.querySelector<HTMLElement>('[data-programme-speakers]'),
   );
+
+  function initDevcon26SponsorsSection(chaptersEl: HTMLElement | null) {
+    if (!chaptersEl) return;
+
+    const apiOrigin = chaptersEl.dataset.apiOrigin || DEFAULT_EMS_API_ORIGIN;
+    let currentFingerprint = chaptersEl.dataset.initialSponsorsFingerprint ?? '';
+    const astroScopeAttr = chaptersEl.getAttributeNames().find((attr) => attr.startsWith('data-astro-cid-'));
+
+    const createScoped = <K extends keyof HTMLElementTagNameMap>(tag: K): HTMLElementTagNameMap[K] => {
+      const element = document.createElement(tag);
+
+      if (astroScopeAttr) element.setAttribute(astroScopeAttr, '');
+
+      return element;
+    };
+
+    const buildTile = (sponsor: Devcon26Sponsor, isSponsor: boolean): HTMLLIElement | null => {
+      const logoSrc = safeSponsorLogoUrl(sponsor.logoUrl);
+
+      if (!logoSrc) return null;
+
+      const li = createScoped('li');
+      const href = safeSponsorWebsiteUrl(sponsor.url);
+      const bg = safeSponsorBackgroundColor(sponsor.backgroundColor);
+
+      li.className = isSponsor ? 'partner-tile is-sponsor' : 'partner-tile';
+
+      const logoBox = createScoped('span');
+      const img = createScoped('img');
+
+      logoBox.className = 'partner-logo-box';
+      if (bg) logoBox.style.backgroundColor = bg;
+
+      img.src = logoSrc;
+      img.alt = href ? '' : sponsor.name;
+      img.loading = 'lazy';
+      img.decoding = 'async';
+      logoBox.append(img);
+
+      const caption = createScoped('span');
+      const nameEl = createScoped('span');
+
+      caption.className = 'partner-caption';
+      nameEl.className = 'partner-tile-name';
+      nameEl.textContent = sponsor.name;
+      caption.append(nameEl);
+
+      if (href) {
+        const link = createScoped('a');
+        const arrow = createScoped('span');
+
+        link.href = href;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.setAttribute('aria-label', `Visit ${sponsor.name}`);
+
+        arrow.className = 'sponsor-visit';
+        arrow.setAttribute('aria-hidden', 'true');
+        arrow.textContent = '↗';
+        caption.append(arrow);
+
+        link.append(logoBox, caption);
+        li.append(link);
+      } else {
+        const card = createScoped('div');
+
+        card.className = 'partner-tile-card';
+        card.append(logoBox, caption);
+        li.append(card);
+      }
+
+      return li;
+    };
+
+    const syncProgrammeSponsors = (sponsors: readonly Devcon26Sponsor[]) => {
+      const programmeRoot = document.querySelector<HTMLElement>('[data-programme]');
+
+      if (!programmeRoot) return;
+
+      const serialized = JSON.stringify(
+        sponsors.map((sponsor) => ({
+          id: sponsor.id,
+          name: sponsor.name,
+          logo: sponsor.logoUrl,
+          url: sponsor.url,
+          backgroundColor: sponsor.backgroundColor,
+        })),
+      );
+
+      programmeRoot.setAttribute('data-programme-sponsors', serialized);
+      document.dispatchEvent(new CustomEvent('devcon26:sponsors-updated'));
+    };
+
+    const reconcile = async () => {
+      const live = await fetchDevcon26Sponsors(apiOrigin);
+
+      if (!live || !live.initialized) return;
+
+      syncProgrammeSponsors(live.sponsors);
+
+      const nextFingerprint = sponsorsFingerprint(live.sponsors);
+
+      if (nextFingerprint === currentFingerprint) return;
+      currentFingerprint = nextFingerprint;
+
+      const fragment = document.createDocumentFragment();
+      let renderedChapters = 0;
+
+      for (const chapterMeta of DEVCON26_SPONSOR_CHAPTERS) {
+        const items = live.sponsors.filter((sponsor) => sponsor.category === chapterMeta.id);
+        const tiles = items
+          .map((sponsor) => buildTile(sponsor, chapterMeta.isSponsor))
+          .filter((tile): tile is HTMLLIElement => Boolean(tile));
+
+        if (!tiles.length) continue;
+
+        const section = createScoped('section');
+        const meta = createScoped('div');
+        const heading = createScoped('h3');
+        const desc = createScoped('p');
+        const grid = createScoped('ul');
+        const headingId = `partner-cat-${chapterMeta.id}`;
+
+        section.className = chapterMeta.isSponsor ? 'partner-chapter is-sponsor-chapter' : 'partner-chapter';
+        section.setAttribute('aria-labelledby', headingId);
+
+        meta.className = 'partner-chapter-meta';
+        heading.id = headingId;
+        heading.textContent = chapterMeta.label;
+        desc.textContent = chapterMeta.description;
+        meta.append(heading, desc);
+
+        grid.className = 'partner-tile-grid';
+        grid.setAttribute('aria-label', chapterMeta.label);
+        grid.append(...tiles);
+
+        section.append(meta, grid);
+        fragment.append(section);
+        renderedChapters += 1;
+      }
+
+      chaptersEl.replaceChildren(fragment);
+      chaptersEl.hidden = renderedChapters === 0;
+    };
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', () => { void reconcile(); }, { once: true });
+    } else {
+      void reconcile();
+    }
+  }
+
+  initDevcon26SponsorsSection(document.querySelector<HTMLElement>('[data-partner-chapters]'));
   if (slideshow) initDevcon26HeroSlideshow(slideshow);
   if (revealPage) initDevcon26ScrollReveals(revealPage);
 </script>

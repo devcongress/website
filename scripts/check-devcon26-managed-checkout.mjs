@@ -645,7 +645,7 @@ for (const [reference, verifyPath] of [
   assert.equal(fixture.requests[0].url, apiOrigin + verifyPath, 'Existing initialized references retain their verification route');
 }
 
-async function accessFixture(hash, claim = false) {
+async function accessFixture(hash, claim = false, options = {}) {
   const page = new Element();
   const requests = [];
   const module = { exports: {} };
@@ -661,6 +661,8 @@ async function accessFixture(hash, claim = false) {
     fetch: async (url, init) => {
       requests.push({ url: String(url), body: JSON.parse(init.body) });
 
+      if (options.handler) return options.handler(String(url), JSON.parse(init.body));
+
       return response(claim ? { status: 'claimed', seat_number: 1, delivery_queued: true } : { allocations: [{
         allocation_id: '11111111-1111-1111-1111-111111111111', seat_number: 1, kind: 'self',
         ticket_status: 'issued', claim_status: 'used', can_rotate_claim: false,
@@ -675,7 +677,7 @@ async function accessFixture(hash, claim = false) {
     await tick();
   }
 
-  return { page, requests };
+  return { page, form, requests };
 }
 
 for (const claim of [false, true]) {
@@ -704,8 +706,115 @@ const page = readFileSync('src/pages/devcon26/checkout.astro', 'utf8');
 
 assert.ok(!config.includes('WORKERS_CI_BRANCH') && !config.includes('full-test-events-management'));
 assert.ok(!page.includes('PUBLIC_DEVCON26_COMPLETE_TEST') && !page.includes('data-complete-test'));
-assert.ok(page.includes('data-payment-mode-notice') && page.includes('data-checkout-challenge'));
-console.log('PASS managed checkout: runtime test/live, stale-settings review without resubmission, bounded retries, fail-closed catalog/redirects, historical callbacks, and actual private email links.');
+assert.ok(page.includes('data-payment-mode-notice') && page.includes('data-checkout-challenge') && page.includes('data-gift-email-conflict'));
+
+// Multi-ticket wording clarifies whose email belongs where, and Step 2 blocks using the buyer's own email on a gift seat.
+{
+  const twoTicketInit = {
+    ...initialized('live'),
+    quantity: 2,
+    ticket_amount_minor: 30000,
+    processing_fee_minor: 597,
+    amount_minor: 30597,
+  };
+  const giftGuard = checkoutFixture((request) => response(request.body ? twoTicketInit : catalog('live', 9)));
+
+  await tick();
+  await giftGuard.page.querySelector('[data-increase]').fire('click');
+  const rows = giftGuard.page.querySelector('[data-allocation-list]').children;
+  const ticket1Help = rows[0].children[2].textContent;
+  const ticket2Choices = rows[1].children[1].children.map((label) => label.children[1].textContent);
+  const ticket2Help = rows[1].children[2].textContent;
+  const ticket2Label = rows[1].children[3].textContent;
+  const ticket2Input = rows[1].children[4];
+  const ticket2Note = rows[1].children[5].textContent;
+
+  assert.match(ticket1Help, /enter your own email in the next step/i);
+  assert.ok(ticket2Choices.includes('A gift'), 'Gift pill retains the A gift label');
+  assert.match(ticket2Help, /Only their email address can claim it/);
+  assert.equal(ticket2Label, 'Their email address');
+  assert.equal(ticket2Input.placeholder, 'Enter their email address, not yours');
+  assert.match(ticket2Note, /Choose Share a link above instead/);
+
+  ticket2Input.value = 'ADA@example.test';
+  await ticket2Input.fire('input');
+  await giftGuard.next[0].fire('click');
+
+  const conflict = giftGuard.page.querySelector('[data-gift-email-conflict]');
+
+  assert.equal(conflict.hidden, false, 'Step 2 warns immediately when a gift email matches the buyer email');
+  assert.match(conflict.children[0].textContent, /Ticket 2 needs the other person’s email address, not yours/);
+  await giftGuard.next[1].fire('click');
+  assert.equal(giftGuard.steps[2].hidden, true, 'Step 2 blocks advancing to Payment when buyer and gift emails match');
+  assert.equal(giftGuard.requests.filter((request) => request.body).length, 0);
+
+  const shareButton = conflict.children[1].children[1];
+
+  await shareButton.fire('click');
+  assert.equal(conflict.hidden, true, 'Switching to Share a link clears the conflict warning');
+  await giftGuard.next[1].fire('click');
+  assert.equal(giftGuard.steps[2].hidden, false, 'Buyer can advance to Payment after switching the ticket to Share a link');
+  await giftGuard.form.fire('submit');
+  assert.deepEqual(giftGuard.requests[1].body.cart.allocations, [
+    { kind: 'self' },
+    { kind: 'community_shareable' },
+  ]);
+  assert.deepEqual(giftGuard.assigned, ['https://checkout.paystack.com/fixture']);
+
+  const distinctGift = checkoutFixture((request) => response(request.body ? twoTicketInit : catalog('live', 9)));
+
+  await tick();
+  await distinctGift.page.querySelector('[data-increase]').fire('click');
+  const distinctInput = distinctGift.page.querySelector('[data-allocation-list]').children[1].children[4];
+
+  distinctInput.value = 'guest@example.test';
+  await distinctInput.fire('input');
+  await distinctGift.review();
+  assert.equal(distinctGift.page.querySelector('[data-gift-email-conflict]').hidden, true);
+  await distinctGift.form.fire('submit');
+  assert.deepEqual(distinctGift.requests[1].body.cart.allocations, [
+    { kind: 'self' },
+    { kind: 'gift', recipient_email: 'guest@example.test' },
+  ]);
+}
+
+// Claim errors distinguish rate limits and outages from rejected invitations, and manage cards warn before rotating links.
+{
+  const claimRateLimited = await accessFixture('#capability=' + capability, true, {
+    handler: () => response({ error: 'Please wait.' }, 429),
+  });
+  const claimUnavailable = await accessFixture('#capability=' + capability, true, {
+    handler: () => response({ error: 'Temporarily unavailable.' }, 503),
+  });
+  const claimRejected = await accessFixture('#capability=' + capability, true, {
+    handler: () => response({ error: 'Invalid.' }, 404),
+  });
+
+  assert.match(claimRateLimited.form.querySelector('[data-access-status]').textContent, /Too many attempts/);
+  assert.match(claimUnavailable.form.querySelector('[data-access-status]').textContent, /temporarily unavailable/);
+  assert.match(claimRejected.form.querySelector('[data-access-status]').textContent, /exact email address that received the gift email/);
+
+  const manageNotes = await accessFixture('#capability=' + capability, false, {
+    handler: () => response({
+      allocations: [
+        {
+          allocation_id: '11111111-1111-1111-1111-111111111111', seat_number: 1, kind: 'community_shareable',
+          ticket_status: 'pending', claim_status: 'pending', can_rotate_claim: true,
+        },
+        {
+          allocation_id: '22222222-2222-2222-2222-222222222222', seat_number: 2, kind: 'gift',
+          ticket_status: 'pending', claim_status: 'pending', can_rotate_claim: false,
+        },
+      ],
+    }),
+  });
+  const cards = manageNotes.page.querySelector('[data-management-list]').children;
+
+  assert.match(cards[0].children[2].textContent, /cancels any previous link/);
+  assert.match(cards[1].children[2].textContent, /cancels any earlier gift link/);
+}
+
+console.log('PASS managed checkout: runtime test/live, stale-settings review without resubmission, bounded retries, fail-closed catalog/redirects, historical callbacks, gift-email safeguards, and actual private email links.');
 
 for (const mode of ['test', 'live']) {
   const fixture = confirmationFixture(initialized(mode).reference, mode, { missingGrant: true });

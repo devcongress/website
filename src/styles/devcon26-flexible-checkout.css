@@ -582,6 +582,13 @@
   font-size: .95rem;
 }
 
+.flexible-checkout .managed-ticket > p.ticket-action-note {
+  margin-top: .5rem;
+  color: #675f58;
+  font-size: .875rem;
+  line-height: 1.45;
+}
+
 .flexible-checkout .managed-actions {
   display: flex;
   flex-wrap: wrap;

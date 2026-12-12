@@ -4,6 +4,8 @@ import { ATTENDANCE_RELAY_PATH } from './lib/devcon26-attendance-counter';
 import { serveAttendanceCounter } from './lib/devcon26-attendance-relay';
 import { SPEAKERS_RELAY_PATH } from './lib/devcon26-speakers';
 import { serveDevcon26SpeakerPhoto, serveDevcon26Speakers } from './lib/devcon26-speakers-relay';
+import { SPONSORS_RELAY_PATH } from './lib/devcon26-sponsors';
+import { serveDevcon26SponsorLogo, serveDevcon26Sponsors } from './lib/devcon26-sponsors-relay';
 import { renderPublicBadgePage, renderPublicBadgeSvg } from './lib/devcon26-public-badge';
 import { PHYSICAL_BADGE_PATH } from './lib/devcon26-digital-badge';
 import { createEventsCalendar, createSingleEventCalendar } from './lib/event-calendar';
@@ -22,6 +24,7 @@ interface Env {
 
 const EVENT_ROUTE = /^\/events\/([a-zA-Z0-9][a-zA-Z0-9_-]{0,239})\/?$/;
 const SPEAKER_PHOTO_RELAY_ROUTE = /^\/devcon26\/api\/speakers\/([0-9a-fA-F-]{36})\/photo\/?$/;
+const SPONSOR_LOGO_RELAY_ROUTE = /^\/devcon26\/api\/sponsors\/([a-z0-9][a-z0-9_-]{0,63})\/logo\/?$/;
 const SOCIAL_CARD_ROUTE = /^\/devcon26\/cards\/([A-Za-z0-9_-]{22,80})\/?$/;
 const SOCIAL_CARD_IMAGE_ROUTE = /^\/devcon26\/cards\/([A-Za-z0-9_-]{22,80})\/image\/?$/;
 const SOCIAL_CARD_PREVIEW_ROUTE = /^\/devcon26\/cards\/([A-Za-z0-9_-]{22,80})\/preview\.svg\/?$/;
@@ -68,6 +71,17 @@ export default {
     if (speakerPhotoMatch) {
       if (!isReadableMethod(request.method)) return methodNotAllowed();
       return serveDevcon26SpeakerPhoto(request, speakerPhotoMatch[1], context);
+    }
+
+    if (url.pathname === SPONSORS_RELAY_PATH) {
+      if (!isReadableMethod(request.method)) return methodNotAllowed();
+      return serveDevcon26Sponsors(request, context);
+    }
+
+    const sponsorLogoMatch = url.pathname.match(SPONSOR_LOGO_RELAY_ROUTE);
+    if (sponsorLogoMatch) {
+      if (!isReadableMethod(request.method)) return methodNotAllowed();
+      return serveDevcon26SponsorLogo(request, sponsorLogoMatch[1], context);
     }
 
     if (SUPPORT_PATHS.has(url.pathname)) {

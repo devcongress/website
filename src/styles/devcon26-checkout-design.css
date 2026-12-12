@@ -1203,6 +1203,81 @@
   font-weight: 600;
 }
 
+.checkout-design .gift-email-note {
+  margin-top: 6px;
+  color: var(--checkout-muted);
+  font-size: .8125rem;
+  line-height: 1.4;
+}
+
+.checkout-design .gift-email-conflict {
+  display: grid;
+  gap: 12px;
+  margin-top: 16px;
+  padding: 14px 16px;
+  border: 1px solid #f0b6c9;
+  border-radius: 8px;
+  background: #fff5f8;
+  color: var(--checkout-ink);
+  font-size: .875rem;
+  line-height: 1.5;
+}
+
+.checkout-design .gift-email-conflict p {
+  margin: 0;
+}
+
+.checkout-design .gift-email-conflict-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.checkout-design .gift-email-conflict-action {
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid var(--checkout-border);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--checkout-ink);
+  font: inherit;
+  font-size: .875rem;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.checkout-design .gift-email-conflict-action[data-variant="primary"] {
+  border-color: var(--checkout-action);
+  color: var(--checkout-action);
+}
+
+.checkout-design .gift-email-conflict-action:disabled {
+  opacity: .5;
+  cursor: default;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .checkout-design .gift-email-conflict-action:not(:disabled):hover {
+    background: #faf9f6;
+  }
+
+  .checkout-design .gift-email-conflict-action[data-variant="primary"]:not(:disabled):hover {
+    background: var(--checkout-selected);
+    color: var(--checkout-action-hover);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .checkout-design .gift-email-conflict-action {
+    transition: transform 120ms cubic-bezier(0.4, 0, 0.2, 1), background-color 150ms cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  .checkout-design .gift-email-conflict-action:not(:disabled):active {
+    transform: scale(0.97);
+  }
+}
+
 .checkout-design .summary-details > summary {
   display: none;
 }

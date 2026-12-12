@@ -41,8 +41,8 @@ interface CouponQuote {
 
 
 const ALLOCATION_CHOICES: AllocationChoice[] = [
-  { kind: 'self', label: 'My ticket', description: 'Keep this place for yourself' },
-  { kind: 'gift', label: 'Private gift', description: 'Send it directly by email' },
+  { kind: 'self', label: 'My ticket', description: 'Keep this place for yourself. You will enter your own email in the next step' },
+  { kind: 'gift', label: 'Private gift', description: 'We will email this ticket invitation directly to them. Only their email address can claim it' },
   { kind: 'community_managed', label: 'Community pool', description: 'Let the organizers assign this place' },
   { kind: 'community_shareable', label: 'Shareable claim', description: 'Get a private link to share later' },
 ];
@@ -164,6 +164,7 @@ export function initializeFlexibleCheckout(page: HTMLElement): void {
   const rows = page.querySelector<HTMLElement>('[data-allocation-list]')!;
   const name = page.querySelector<HTMLInputElement>('[data-name]')!;
   const email = page.querySelector<HTMLInputElement>('[data-email]')!;
+  const giftEmailConflict = page.querySelector<HTMLElement>('[data-gift-email-conflict]');
   const pay = page.querySelector<HTMLButtonElement>('[data-pay]')!;
   const retry = page.querySelector<HTMLButtonElement>('[data-retry]')!;
   const status = page.querySelector<HTMLElement>('[data-status]')!;
@@ -290,6 +291,96 @@ export function initializeFlexibleCheckout(page: HTMLElement): void {
   document.querySelector('script[src*="challenges.cloudflare.com/turnstile/"]')
     ?.addEventListener('load', renderChallenge);
 
+  function matchingGiftTicketIndices(buyerEmail = email.value.trim().toLowerCase()): number[] {
+    if (quote || !buyerEmail) return [];
+
+    return allocations.reduce<number[]>((indices, allocation, index) => {
+      if (allocation.kind === 'gift' && (allocation.recipient_email ?? '').trim().toLowerCase() === buyerEmail) {
+        indices.push(index);
+      }
+
+      return indices;
+    }, []);
+  }
+
+  function giftConflictMessage(indices: number[]): string {
+    if (indices.length === 1) {
+      const ticketNumber = indices[0] + 1;
+
+      return `Ticket ${ticketNumber} needs the other person’s email address, not yours. Go back to enter their email, or switch Ticket ${ticketNumber} to Share a link to send it later.`;
+    }
+
+    const labels = indices.map((index) => String(index + 1));
+    const list = labels.length === 2
+      ? `${labels[0]} and ${labels[1]}`
+      : `${labels.slice(0, -1).join(', ')}, and ${labels.at(-1)}`;
+
+    return `Tickets ${list} need the other people’s email addresses, not yours. Go back to enter their emails, or switch them to Share a link to send them later.`;
+  }
+
+  function syncGiftEmailConflict(): number[] {
+    const conflicts = matchingGiftTicketIndices();
+
+    if (!conflicts.length) {
+      email.setCustomValidity('');
+      if (giftEmailConflict) {
+        giftEmailConflict.hidden = true;
+        giftEmailConflict.replaceChildren();
+      }
+
+      return conflicts;
+    }
+
+    if (giftEmailConflict) {
+      const message = document.createElement('p');
+      const actions = document.createElement('div');
+      const edit = document.createElement('button');
+      const share = document.createElement('button');
+
+      message.textContent = giftConflictMessage(conflicts);
+      actions.className = 'gift-email-conflict-actions';
+      edit.type = 'button';
+      edit.className = 'gift-email-conflict-action';
+      edit.dataset.giftConflictEdit = '';
+      edit.textContent = 'Go back to enter their email';
+      edit.disabled = liveBusy;
+      edit.addEventListener('click', () => {
+        showStep(0, false);
+        const input = rows.querySelector<HTMLInputElement>(`#gift-email-${conflicts[0]}`);
+
+        input?.focus();
+        input?.scrollIntoView({ block: 'nearest' });
+      });
+      share.type = 'button';
+      share.className = 'gift-email-conflict-action';
+      share.dataset.variant = 'primary';
+      share.dataset.giftConflictShare = '';
+      share.textContent = conflicts.length === 1
+        ? `Switch Ticket ${conflicts[0] + 1} to Share a link`
+        : 'Switch to Share a link';
+      share.disabled = liveBusy;
+      share.addEventListener('click', () => {
+        if (!catalog || liveBusy) return;
+
+        conflicts.forEach((index) => {
+          allocations[index] = { kind: 'community_shareable' };
+        });
+        email.setCustomValidity('');
+        invalidateLiveRequest();
+        renderRows();
+        page.querySelector<HTMLElement>('[data-ticket-announcement]')!.textContent = conflicts.length === 1
+          ? `Ticket ${conflicts[0] + 1} switched to Share a link.`
+          : 'Selected gift tickets switched to Share a link.';
+        steps[1]?.querySelector<HTMLButtonElement>('[data-step-next]')?.focus({ preventScroll: true });
+      });
+      actions.append(edit, share);
+      giftEmailConflict.replaceChildren(message, actions);
+      giftEmailConflict.hidden = false;
+    }
+
+    return conflicts;
+  }
+
   function showStep(index: number, focus = true): void {
     const direction = index >= currentStep ? 1 : -1;
 
@@ -312,6 +403,7 @@ export function initializeFlexibleCheckout(page: HTMLElement): void {
       else button.removeAttribute('aria-current');
     });
     updateStepContext();
+    syncGiftEmailConflict();
     renderChallenge();
 
     if (focus) {
@@ -340,7 +432,12 @@ export function initializeFlexibleCheckout(page: HTMLElement): void {
         return false;
       }
     }
-    if (index === 1) name.setCustomValidity(name.value.trim() ? '' : 'Enter your full name.');
+    if (index === 1) {
+      name.setCustomValidity(name.value.trim() ? '' : 'Enter your full name.');
+      const conflicts = syncGiftEmailConflict();
+
+      email.setCustomValidity(conflicts.length ? giftConflictMessage(conflicts) : '');
+    }
 
     const inputs = Array.from(steps[index].querySelectorAll<HTMLInputElement>('input:not([type="hidden"])'));
     if (index === 0) inputs.unshift(quantity);
@@ -593,17 +690,21 @@ export function initializeFlexibleCheckout(page: HTMLElement): void {
 
       if (allocation.kind === 'gift') {
         const gift = document.createElement('input');
+        const giftNote = document.createElement('p');
+        const giftNoteId = `gift-email-note-${index}`;
 
         gift.className = 'gift-email';
         gift.type = 'email';
         gift.maxLength = 254;
         gift.required = true;
-        gift.placeholder = 'Recipient email address';
+        gift.placeholder = 'Enter their email address, not yours';
         gift.autocomplete = 'off';
         gift.value = allocation.recipient_email ?? '';
-        gift.setAttribute('aria-label', 'Gift recipient email for ticket ' + (index + 1));
+        gift.setAttribute('aria-label', 'Their email address for ticket ' + (index + 1));
+        gift.setAttribute('aria-describedby', giftNoteId);
         gift.addEventListener('input', () => {
           allocations[index].recipient_email = gift.value.trim().toLowerCase();
+          syncGiftEmailConflict();
           invalidateLiveRequest();
         });
         const giftLabel = document.createElement('label');
@@ -611,8 +712,11 @@ export function initializeFlexibleCheckout(page: HTMLElement): void {
         gift.id = `gift-email-${index}`;
         giftLabel.htmlFor = gift.id;
         giftLabel.className = 'gift-email-label';
-        giftLabel.textContent = 'Recipient email';
-        row.append(giftLabel, gift);
+        giftLabel.textContent = 'Their email address';
+        giftNote.id = giftNoteId;
+        giftNote.className = 'gift-email-note';
+        giftNote.textContent = 'Do not have their email yet? Choose Share a link above instead.';
+        row.append(giftLabel, gift, giftNote);
       }
 
       fragment.append(row);
@@ -692,6 +796,7 @@ export function initializeFlexibleCheckout(page: HTMLElement): void {
     }
 
     rows.replaceChildren(fragment);
+    syncGiftEmailConflict();
     updateStepContext();
     page.querySelector<HTMLElement>('[data-summary-quantity]')!.textContent = String(allocations.length);
     const subtotalMinor = catalog ? catalog.unitAmountMinor * allocations.length : 0;
@@ -736,7 +841,11 @@ export function initializeFlexibleCheckout(page: HTMLElement): void {
     name.setCustomValidity('');
     invalidateLiveRequest();
   });
-  email.addEventListener('input', invalidateLiveRequest);
+  email.addEventListener('input', () => {
+    email.setCustomValidity('');
+    syncGiftEmailConflict();
+    invalidateLiveRequest();
+  });
 
   function clearCoupon(message = '', tone: '' | 'success' | 'error' = ''): void {
     quoteOperation += 1;

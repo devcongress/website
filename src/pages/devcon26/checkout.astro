@@ -133,6 +133,7 @@ const apiOrigin = import.meta.env.PUBLIC_DEVCON26_API_ORIGIN || 'https://em.devc
                 <div class="field"><label for="purchaser-name">Full name</label><input id="purchaser-name" data-name type="text" autocomplete="name" maxlength="120" required disabled /></div>
                 <div class="field"><label for="purchaser-email">Email address</label><input id="purchaser-email" data-email type="email" autocomplete="email" maxlength="254" required disabled /></div>
               </div>
+              <div class="gift-email-conflict" data-gift-email-conflict role="alert" hidden></div>
               <div class="step-actions">
                 <button class="step-back" type="button" data-step-back><span aria-hidden="true">←</span> Back</button>
                 <button class="primary-action" type="button" data-step-next>Review your order <span aria-hidden="true">→</span></button>

@@ -31,6 +31,12 @@ function capabilityFromHash(): string | null {
   return values.length === 1 && CAPABILITY.test(values[0]) ? values[0] : null;
 }
 
+class TicketAccessError extends Error {
+  constructor(message: string, public status?: number) {
+    super(message);
+  }
+}
+
 async function post(apiOrigin: string, path: string, body: Record<string, unknown>): Promise<Record<string, unknown>> {
   const response = await fetch(new URL(ACCESS_PATH + path, apiOrigin), {
     method: 'POST',
@@ -43,7 +49,7 @@ async function post(apiOrigin: string, path: string, body: Record<string, unknow
   const result: unknown = await response.json().catch(() => null);
 
   if (!response.ok || !result || typeof result !== 'object' || Array.isArray(result)) {
-    throw new Error('This ticket action could not be completed.');
+    throw new TicketAccessError('This ticket action could not be completed.', response.status);
   }
 
   return result as Record<string, unknown>;
@@ -157,12 +163,20 @@ export function initializeTicketManagement(page: HTMLElement): void {
             } else {
               throw new Error('Unexpected ticket response.');
             }
-          } catch {
-            resultLine.textContent = 'This ticket action is unavailable. Please try again.';
+          } catch (error) {
+            if (error instanceof TicketAccessError && error.status === 429) {
+              resultLine.textContent = 'Too many requests. Please wait a few minutes before trying again.';
+            } else if (!(error instanceof TicketAccessError) || (error.status !== undefined && error.status >= 500)) {
+              resultLine.textContent = 'Ticket access is temporarily unavailable. Please try again in a moment.';
+            } else {
+              resultLine.textContent = 'This ticket action is unavailable. Refresh this page to check the latest status, or contact the event team.';
+            }
           } finally {
             button.disabled = false;
           }
         }
+
+        const actionNotes: string[] = [];
 
         if (allocation.kind === 'community_shareable' && allocation.can_rotate_claim) {
           const button = actionButton('Create or replace claim link', () => void perform('/claims/rotate', {
@@ -172,6 +186,7 @@ export function initializeTicketManagement(page: HTMLElement): void {
           }, button, 'admission'));
 
           actions.append(button);
+          actionNotes.push('Creating a new link cancels any previous link you created for this ticket.');
         }
 
         if (allocation.kind === 'buyer_managed' && allocation.can_rotate_claim) {
@@ -182,6 +197,7 @@ export function initializeTicketManagement(page: HTMLElement): void {
           }, button, 'badge'));
 
           actions.append(button);
+          actionNotes.push('Creating a new badge link cancels any previous badge link for this ticket.');
         }
 
         if (allocation.kind === 'gift' && allocation.claim_status !== 'used') {
@@ -191,16 +207,31 @@ export function initializeTicketManagement(page: HTMLElement): void {
           }, button));
 
           actions.append(button);
+          actionNotes.push('Reissuing sends a fresh email to the original gift recipient and cancels any earlier gift link.');
         }
 
-        card.append(heading, detail, actions, resultLine);
+        if (actionNotes.length) {
+          const note = document.createElement('p');
+
+          note.className = 'ticket-action-note';
+          note.textContent = actionNotes.join(' ');
+          card.append(heading, detail, note, actions, resultLine);
+        } else {
+          card.append(heading, detail, actions, resultLine);
+        }
         fragment.append(card);
       });
 
       list.replaceChildren(fragment);
       status.textContent = 'Your order contains ' + allocations.length + (allocations.length === 1 ? ' ticket.' : ' tickets.');
-    } catch {
-      status.textContent = 'Your tickets could not be loaded. Check this private link or try again.';
+    } catch (error) {
+      if (error instanceof TicketAccessError && error.status === 429) {
+        status.textContent = 'Too many requests. Please wait a few minutes and try again.';
+      } else if (!(error instanceof TicketAccessError) || (error.status !== undefined && error.status >= 500)) {
+        status.textContent = 'Ticket access is temporarily unavailable. Please try again in a moment.';
+      } else {
+        status.textContent = 'Your tickets could not be loaded. Check this private link or try again.';
+      }
       retry.hidden = false;
     }
   }
@@ -267,8 +298,16 @@ export function initializeTicketClaim(page: HTMLElement): void {
         : 'Ticket ' + result.seat_number + ' is claimed. ' + (result.delivery_queued === true
           ? 'Check your email for ticket details.' : 'Contact the event team if you need delivery details.');
       form.querySelectorAll('input').forEach((input) => { input.disabled = true; });
-    } catch {
-      status.textContent = 'This invitation could not be claimed. It may have been used or replaced. Ask for a fresh link or contact the event team.';
+    } catch (error) {
+      if (error instanceof TicketAccessError && error.status === 429) {
+        status.textContent = 'Too many attempts. Please wait a few minutes and try again.';
+      } else if (!(error instanceof TicketAccessError) || (error.status !== undefined && error.status >= 500)) {
+        status.textContent = 'Ticket claiming is temporarily unavailable. Please try again in a moment.';
+      } else if (badge) {
+        status.textContent = 'This card invitation could not be claimed. Check that you entered the right email address, or ask for a fresh link if it was already used or replaced.';
+      } else {
+        status.textContent = 'This invitation could not be claimed. For a private gift, enter the exact email address that received the gift email. Otherwise, the link may have already been used or replaced. Ask for a fresh link or contact the event team.';
+      }
       submit.disabled = false;
     }
   });

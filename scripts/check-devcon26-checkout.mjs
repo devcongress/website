@@ -714,8 +714,8 @@ assert.ok(checkoutStyles.includes(':focus-visible'), 'Keyboard focus remains vis
 
 assert.ok(!html.includes('partner-symbol'), 'The decorative pink plus signs are removed');
 
-assert.equal((sponsorSection.match(/<li class="partner-tile\b/g) || []).length, 9);
-assert.equal((sponsorSection.match(/<li class="partner-tile is-sponsor"/g) || []).length, 5);
+assert.equal((sponsorSection.match(/<li class="partner-tile\b/g) || []).length, 10);
+assert.equal((sponsorSection.match(/<li class="partner-tile is-sponsor"/g) || []).length, 6);
 assert.ok(!sponsorSection.includes('AmaliTech') && !sponsorSection.includes('https://amalitech.com'));
 assert.ok(!sponsorSection.includes('/images/partners/amalitech.png'));
 assert.ok(sponsorSection.includes('Paystack') && sponsorSection.includes('https://paystack.com/'));
@@ -723,6 +723,7 @@ assert.ok(sponsorSection.includes('WeWire') && sponsorSection.includes('https://
 assert.ok(sponsorSection.includes('Ghana Digital Centres Limited') && sponsorSection.includes('https://www.gdcl.gov.gh'));
 assert.ok(sponsorSection.includes('Dekka') && sponsorSection.includes('/images/partners/dekka.png'));
 assert.ok(sponsorSection.includes('Relu Interactives') && sponsorSection.includes('/images/partners/reluinteractives.svg') && sponsorSection.includes('background-color:#000000'));
+assert.ok(sponsorSection.includes('Appyl') && sponsorSection.includes('https://appyl.ai') && sponsorSection.includes('/images/partners/appyl.png') && sponsorSection.includes('background-color:#F2F0EA'));
 assert.ok(sponsorSection.includes('Kweku Tech Media') && sponsorSection.includes('https://kweku.tech'));
 assert.ok(sponsorSection.includes('Slightly Techie') && sponsorSection.includes('https://www.slightlytechie.com/'));
 assert.ok(sponsorSection.includes('Developers in Vogue') && sponsorSection.includes('https://developersinvogue.org/'));
@@ -854,6 +855,7 @@ if (pastSponsorsSection) {
 }
 assert.ok(html.includes('download="DevCon26 Sponsorship Packages.pdf"'));
 assert.ok(html.includes('19 December 2026'));
+assert.ok(html.includes('08:00 AM GMT'));
 assert.match(homeHtml, /<div class="hero-conference-meta"[^>]*>[\s\S]*?<time datetime="2026-12-19"[^>]*>19 December 2026<\/time>/, 'Homepage hero publishes the confirmed DevCon26 date');
 assert.ok(!/keynote|700 attendees/i.test(html));
 

@@ -63,4 +63,23 @@ for (const failed of [
   assert.equal((await run(preview + path)).status, 503);
 }
 
+upstream = new Response(new Uint8Array([0xff, 0xd8, 0xff, 0x00]), {
+  status: 200,
+  headers: { 'Content-Type': 'image/jpeg' },
+});
+const photoRelayRes = await run(
+  'https://devcongress.org/devcon26/api/programme/speakers/11162211-8cc4-4329-bcbd-14cb339f1b05/photo?v=AbCdEfGhIjKlMnOp',
+);
+assert.equal(photoRelayRes.status, 200);
+assert.equal(photoRelayRes.headers.get('Content-Type'), 'image/jpeg');
+assert.equal(photoRelayRes.headers.get('Cache-Control'), 'public, max-age=3600, s-maxage=86400, stale-while-revalidate=86400');
+assert.equal(
+  String(upstreamRequest.url),
+  'https://em.devcongress.org/api/public/annual-conference/2026/programme/speakers/11162211-8cc4-4329-bcbd-14cb339f1b05/photo?v=AbCdEfGhIjKlMnOp',
+);
+assert.equal(
+  (await run('https://devcongress.org/devcon26/api/programme/speakers/not-a-uuid/photo')).status,
+  404,
+);
+
 console.log('PASS programme relay: exact preview routing, fixed upstream, request isolation, failure and size bounds.');

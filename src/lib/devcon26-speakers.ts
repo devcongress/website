@@ -207,13 +207,21 @@ export function speakerLineupFingerprint(speakers: Devcon26Speaker[]): string {
     .join('\u001e');
 }
 
-function readCachedSpeakers(): Devcon26Speaker[] | null {
+function isLocalHostname(): boolean {
+  try {
+    return ['localhost', '127.0.0.1'].includes(window.location.hostname);
+  } catch {
+    return false;
+  }
+}
+
+export function readCachedDevcon26Speakers(): Devcon26Speaker[] | null {
   try {
     const raw = window.sessionStorage.getItem(SESSION_CACHE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as { savedAt?: number; payload?: unknown };
     if (typeof parsed.savedAt !== 'number' || Date.now() - parsed.savedAt > SESSION_CACHE_TTL_MS) return null;
-    return parsePublicSpeakersPayload(parsed.payload, true)?.speakers ?? null;
+    return parsePublicSpeakersPayload(parsed.payload, !isLocalHostname())?.speakers ?? null;
   } catch {
     return null;
   }
@@ -227,11 +235,16 @@ function writeCachedSpeakers(payload: Devcon26SpeakersResponse): void {
   }
 }
 
-export async function fetchDevcon26Speakers(apiOrigin = DEFAULT_EMS_API_ORIGIN): Promise<Devcon26Speaker[] | null> {
-  const cached = readCachedSpeakers();
-  if (cached) return cached;
+export async function fetchDevcon26Speakers(
+  apiOrigin = DEFAULT_EMS_API_ORIGIN,
+  options?: { forceRefresh?: boolean },
+): Promise<Devcon26Speaker[] | null> {
+  if (!options?.forceRefresh) {
+    const cached = readCachedDevcon26Speakers();
+    if (cached) return cached;
+  }
 
-  const isLocalHost = ['localhost', '127.0.0.1'].includes(window.location.hostname);
+  const isLocalHost = isLocalHostname();
   const endpoints = isLocalHost
     ? [
         { url: new URL(EMS_PUBLIC_SPEAKERS_PATH, apiOrigin).toString(), relayPhotos: false },

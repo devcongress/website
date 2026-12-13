@@ -652,12 +652,49 @@ function observeProgrammeSlotReveals(list: HTMLOListElement): () => void {
   };
 }
 
+const PROGRAMME_SESSION_CACHE_KEY = 'devcon26:programme:v1';
+const PROGRAMME_SESSION_CACHE_TTL_MS = 10 * 60 * 1000;
+
+function readCachedProgramme(): z.infer<typeof programmeSchema> | null {
+  try {
+    if (typeof window === 'undefined' || !('sessionStorage' in window)) return null;
+    const raw = window.sessionStorage.getItem(PROGRAMME_SESSION_CACHE_KEY);
+
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { savedAt?: number; payload?: unknown };
+
+    if (typeof parsed.savedAt !== 'number' || Date.now() - parsed.savedAt > PROGRAMME_SESSION_CACHE_TTL_MS) {
+      return null;
+    }
+
+    const validated = programmeSchema.safeParse(parsed.payload);
+
+    return validated.success ? validated.data : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedProgramme(payload: z.infer<typeof programmeSchema>): void {
+  try {
+    if (typeof window === 'undefined' || !('sessionStorage' in window)) return;
+    window.sessionStorage.setItem(PROGRAMME_SESSION_CACHE_KEY, JSON.stringify({ savedAt: Date.now(), payload }));
+  } catch {
+    // Ignore storage quota or private-mode restrictions.
+  }
+}
+
 export async function initializeDevcon26Programme(root: HTMLElement | null, speakerRoot: HTMLElement | null): Promise<void> {
   if (!root) return;
 
   syncStickyHeaderTop(root);
+  let activeSyncIndicator: (() => void) | null = null;
+
   if (typeof window.addEventListener === 'function') {
-    window.addEventListener('resize', () => syncStickyHeaderTop(root));
+    window.addEventListener('resize', () => {
+      syncStickyHeaderTop(root);
+      activeSyncIndicator?.();
+    });
   }
 
   const status = root.querySelector<HTMLElement>('[data-programme-status]');
@@ -669,40 +706,38 @@ export async function initializeDevcon26Programme(root: HTMLElement | null, spea
 
   if (!status || !list) return;
 
-  root.setAttribute('aria-busy', 'true');
-  status.hidden = false;
-  status.textContent = 'Loading the programme…';
-  speakerRoot?.setAttribute('aria-busy', 'true');
+  let activeSpeakerNameSlots: SpeakerNameSlot[] = [];
+  let activeSponsorRowSlots: SponsorRowSlot[] = [];
+  let stopSlotReveals: () => void = () => {};
 
-  if (speakerStatus) {
-    speakerStatus.hidden = false;
-    speakerStatus.textContent = 'Loading speakers…';
-  }
+  if (typeof document.addEventListener === 'function') {
+    document.addEventListener('devcon26:speakers-updated', () => {
+      for (const slot of activeSpeakerNameSlots) {
+        const currentName = slot.textWrap
+          ? slot.textWrap.children[0]
+          : (slot.person.children[1] ?? slot.person.lastElementChild);
+        const nextName = createSpeakerNameElement(slot.speaker, true);
 
-  try {
-    const configuredOrigin = import.meta.env.PUBLIC_DEVCON26_API_ORIGIN?.trim() || 'https://em.devcongress.org';
-    const origin = new URL(configuredOrigin);
+        if (!currentName) continue;
 
-    if (origin.protocol !== 'https:' && !(origin.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(origin.hostname))) {
-      throw new Error('Invalid API origin');
-    }
-
-    const isWebsitePreview = /^https:\/\/[a-z0-9-]+-devcongress-website\.admins-a7d\.workers\.dev$/.test(window.location.origin);
-    const isLocalHost = ['localhost', '127.0.0.1'].includes(window.location.hostname ?? '');
-    const useLocalRelay = Boolean(import.meta.env?.DEV) || isLocalHost || isWebsitePreview;
-    const endpoint = useLocalRelay && origin.origin === 'https://em.devcongress.org'
-      ? new URL('/__public/devcon26/programme', window.location.origin)
-      : new URL('/api/public/annual-conference/2026/programme', origin.origin);
-    const response = await fetch(endpoint, {
-      credentials: 'omit',
-      cache: 'no-store',
-      headers: { Accept: 'application/json' },
-      signal: AbortSignal.timeout(12_000),
+        if (currentName.tagName !== nextName.tagName || currentName.getAttribute('href') !== nextName.getAttribute('href')) {
+          currentName.replaceWith(nextName);
+        }
+      }
     });
 
-    if (!response.ok) throw new Error('Programme unavailable');
+    document.addEventListener('devcon26:sponsors-updated', () => {
+      const refreshedSponsors = parseProgrammeSponsors(root);
 
-    const programme = programmeSchema.parse(await response.json());
+      for (const slot of activeSponsorRowSlots) {
+        renderSessionSponsors(slot.session, slot.sponsorIds, refreshedSponsors);
+      }
+    });
+  }
+
+  const renderProgramme = (programme: z.infer<typeof programmeSchema>) => {
+    stopSlotReveals();
+    activeSyncIndicator = null;
     const sponsorMap = parseProgrammeSponsors(root);
     const slots = groupRowsIntoSlots(programme.rows);
     const hasParallelRooms = programme.rows.some(
@@ -907,36 +942,12 @@ export async function initializeDevcon26Programme(root: HTMLElement | null, spea
       speakerStatus.textContent = speakers.size ? '' : 'Speakers will be announced here soon.';
     }
 
+    activeSpeakerNameSlots = speakerNameSlots;
+    activeSponsorRowSlots = sponsorRowSlots;
+
     list.replaceChildren(fragment);
     syncDayPartHeaders(list);
-    const stopSlotReveals = observeProgrammeSlotReveals(list);
-
-    if (speakerNameSlots.length > 0 && typeof document.addEventListener === 'function') {
-      document.addEventListener('devcon26:speakers-updated', () => {
-        for (const slot of speakerNameSlots) {
-          const currentName = slot.textWrap
-            ? slot.textWrap.children[0]
-            : (slot.person.children[1] ?? slot.person.lastElementChild);
-          const nextName = createSpeakerNameElement(slot.speaker, true);
-
-          if (!currentName) continue;
-
-          if (currentName.tagName !== nextName.tagName || currentName.getAttribute('href') !== nextName.getAttribute('href')) {
-            currentName.replaceWith(nextName);
-          }
-        }
-      });
-    }
-
-    if (sponsorRowSlots.length > 0 && typeof document.addEventListener === 'function') {
-      document.addEventListener('devcon26:sponsors-updated', () => {
-        const refreshedSponsors = parseProgrammeSponsors(root);
-
-        for (const slot of sponsorRowSlots) {
-          renderSessionSponsors(slot.session, slot.sponsorIds, refreshedSponsors);
-        }
-      });
-    }
+    stopSlotReveals = observeProgrammeSlotReveals(list);
 
     if (filters) {
       if (hasParallelRooms) {
@@ -997,14 +1008,12 @@ export async function initializeDevcon26Programme(root: HTMLElement | null, spea
           if (currentButton) positionFilterIndicator(filters, indicator, currentButton, false);
         };
 
+        activeSyncIndicator = syncIndicator;
         if (typeof window.requestAnimationFrame === 'function') {
           window.requestAnimationFrame(syncIndicator);
         }
         if (typeof document.fonts?.ready?.then === 'function') {
           document.fonts.ready.then(syncIndicator);
-        }
-        if (typeof window.addEventListener === 'function') {
-          window.addEventListener('resize', syncIndicator);
         }
       } else {
         filters.replaceChildren();
@@ -1014,9 +1023,61 @@ export async function initializeDevcon26Programme(root: HTMLElement | null, spea
 
     status.hidden = programme.rows.length > 0;
     status.textContent = programme.rows.length ? '' : 'The programme will be announced here soon.';
+  };
+
+  const cachedProgramme = readCachedProgramme();
+  let renderedFingerprint = cachedProgramme ? JSON.stringify(cachedProgramme.rows) : null;
+
+  if (cachedProgramme) {
+    renderProgramme(cachedProgramme);
+  } else {
+    status.hidden = false;
+    status.textContent = 'Loading the programme…';
+    if (speakerStatus) {
+      speakerStatus.hidden = false;
+      speakerStatus.textContent = 'Loading speakers…';
+    }
+  }
+
+  root.setAttribute('aria-busy', 'true');
+  speakerRoot?.setAttribute('aria-busy', 'true');
+
+  try {
+    const configuredOrigin = import.meta.env.PUBLIC_DEVCON26_API_ORIGIN?.trim() || 'https://em.devcongress.org';
+    const origin = new URL(configuredOrigin);
+
+    if (origin.protocol !== 'https:' && !(origin.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(origin.hostname))) {
+      throw new Error('Invalid API origin');
+    }
+
+    const isWebsitePreview = /^https:\/\/[a-z0-9-]+-devcongress-website\.admins-a7d\.workers\.dev$/.test(window.location.origin);
+    const isLocalHost = ['localhost', '127.0.0.1'].includes(window.location.hostname ?? '');
+    const useLocalRelay = Boolean(import.meta.env?.DEV) || isLocalHost || isWebsitePreview;
+    const endpoint = useLocalRelay && origin.origin === 'https://em.devcongress.org'
+      ? new URL('/__public/devcon26/programme', window.location.origin)
+      : new URL('/api/public/annual-conference/2026/programme', origin.origin);
+    const response = await fetch(endpoint, {
+      credentials: 'omit',
+      cache: 'no-store',
+      headers: { Accept: 'application/json' },
+      signal: AbortSignal.timeout(12_000),
+    });
+
+    if (!response.ok) throw new Error('Programme unavailable');
+
+    const programme = programmeSchema.parse(await response.json());
+    const nextFingerprint = JSON.stringify(programme.rows);
+
+    writeCachedProgramme(programme);
+    if (nextFingerprint !== renderedFingerprint) {
+      renderedFingerprint = nextFingerprint;
+      renderProgramme(programme);
+    }
   } catch {
-    status.textContent = 'The programme could not be loaded. Please try again later.';
-    if (speakerStatus) speakerStatus.textContent = 'Speakers could not be loaded. Please try again later.';
+    if (renderedFingerprint === null) {
+      status.textContent = 'The programme could not be loaded. Please try again later.';
+      if (speakerStatus) speakerStatus.textContent = 'Speakers could not be loaded. Please try again later.';
+    }
   } finally {
     root.setAttribute('aria-busy', 'false');
     speakerRoot?.setAttribute('aria-busy', 'false');

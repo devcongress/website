@@ -5,7 +5,7 @@ import {
   parsePublicSpeakersPayload,
 } from './devcon26-speakers';
 
-const JSON_CACHE_CONTROL = 'public, max-age=60, s-maxage=300, stale-while-revalidate=600';
+const JSON_CACHE_CONTROL = 'public, max-age=0, s-maxage=300, stale-while-revalidate=600, must-revalidate';
 const PHOTO_CACHE_CONTROL = 'public, max-age=3600, s-maxage=86400, stale-while-revalidate=86400';
 const UNVERSIONED_PHOTO_CACHE_CONTROL = 'public, max-age=300, s-maxage=3600, stale-while-revalidate=3600';
 const EMS_PUBLIC_PROGRAMME_SPEAKERS_PATH = '/api/public/annual-conference/2026/programme/speakers';

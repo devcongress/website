@@ -54,6 +54,16 @@ const site        = siteEntries[0]!.data;
     />
     <slot />
     {showFooter && <FooterSection socials={site.socials} />}
+    <script>
+      const root = document.documentElement;
+      const enableSmoothScroll = () => root.classList.add('has-smooth-scroll');
+      const disableSmoothScroll = () => root.classList.remove('has-smooth-scroll');
+
+      window.addEventListener('pointerdown', enableSmoothScroll, { capture: true, passive: true });
+      window.addEventListener('keydown', enableSmoothScroll, { capture: true, passive: true });
+      window.addEventListener('touchstart', enableSmoothScroll, { capture: true, passive: true });
+      window.addEventListener('pagehide', disableSmoothScroll);
+    </script>
   </body>
 </html>
 
@@ -139,7 +149,10 @@ const site        = siteEntries[0]!.data;
 
   /* ─── Reset ──────────────────────────────────────────────── */
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-  html { scroll-behavior: smooth; }
+  html { scroll-behavior: auto; }
+  @media (prefers-reduced-motion: no-preference) {
+    html.has-smooth-scroll { scroll-behavior: smooth; }
+  }
 
   body {
     background: var(--bg);

@@ -667,7 +667,7 @@ function packageEnquiryLink(sponsorship: (typeof sponsorshipPackages)[number]) {
       if (!target) return;
       window.cancelAnimationFrame(frame);
       frame = window.requestAnimationFrame(() => {
-        if (!userScrolled) target.scrollIntoView({ behavior: 'auto', block: 'start' });
+        if (!userScrolled) target.scrollIntoView({ behavior: 'instant' as ScrollBehavior, block: 'start' });
       });
     };
 

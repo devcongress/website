@@ -28,6 +28,8 @@ const programmeRowSchema = z.object({
     id: z.string(),
     name: z.string(),
     photoUrl: z.string().nullable(),
+    role: z.string().max(80).nullable().optional(),
+    externalUrl: z.string().max(2048).nullable().optional(),
   })),
   sponsorIds: z.array(z.string()).optional(),
 });
@@ -62,6 +64,7 @@ type SpeakerBioTarget = {
 
 type SpeakerNameSlot = {
   person: HTMLElement;
+  textWrap: HTMLElement | null;
   speaker: SpeakerEntry;
 };
 
@@ -92,11 +95,36 @@ function safeHttpUrl(value: string | null): string | null {
   }
 }
 
+const EMS_PROGRAMME_PHOTO_PATH = /^\/api\/public\/annual-conference\/2026\/programme\/speakers\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/photo$/i;
+const PHOTO_VERSION_PATTERN = /^[A-Za-z0-9_-]{16}$/;
+
 function safePhotoUrl(value: string | null): string | null {
   if (!value) return null;
   if (value.startsWith('/') && !value.startsWith('//')) return value;
 
-  return safeHttpUrl(value);
+  const validated = safeHttpUrl(value);
+
+  if (!validated) return null;
+
+  try {
+    const parsed = new URL(validated);
+    const match = parsed.origin === 'https://em.devcongress.org'
+      ? parsed.pathname.match(EMS_PROGRAMME_PHOTO_PATH)
+      : null;
+
+    if (match) {
+      const version = parsed.searchParams.get('v')?.trim() ?? '';
+      const relayPath = `/devcon26/api/programme/speakers/${match[1].toLowerCase()}/photo`;
+
+      return PHOTO_VERSION_PATTERN.test(version)
+        ? `${relayPath}?v=${encodeURIComponent(version)}`
+        : relayPath;
+    }
+  } catch {
+    return validated;
+  }
+
+  return validated;
 }
 
 function isKeynoteRow(row: ProgrammeRow): boolean {
@@ -416,7 +444,7 @@ function rowSpeakers(row: ProgrammeRow): SpeakerEntry[] {
       return {
         ...speaker,
         photoUrl: speaker.photoUrl || '/images/speakers/dr-elsie-kauffman.jpg',
-        externalUrl: 'https://www.linkedin.com/in/elsie-effah-kaufmann/',
+        externalUrl: speaker.externalUrl || 'https://www.linkedin.com/in/elsie-effah-kaufmann/',
       };
     });
   }
@@ -805,10 +833,12 @@ export async function initializeDevcon26Programme(root: HTMLElement | null, spea
             const name = createSpeakerNameElement(speaker, !isExcludedFromBioLink);
 
             person.className = 'programme-speaker';
+            let textWrap: HTMLElement | null = null;
+
             if (speaker.role) {
-              const textWrap = document.createElement('span');
               const roleEl = document.createElement('span');
 
+              textWrap = document.createElement('span');
               textWrap.className = 'programme-speaker-text';
               roleEl.className = 'programme-speaker-role';
               roleEl.textContent = speaker.role;
@@ -817,7 +847,7 @@ export async function initializeDevcon26Programme(root: HTMLElement | null, spea
             } else {
               person.append(createSpeakerAvatar(speaker, 'sm'), name);
             }
-            if (!isExcludedFromBioLink && !speaker.externalUrl) speakerNameSlots.push({ person, speaker });
+            if (!isExcludedFromBioLink && !speaker.externalUrl) speakerNameSlots.push({ person, textWrap, speaker });
             speakers.append(person);
           }
 
@@ -884,7 +914,9 @@ export async function initializeDevcon26Programme(root: HTMLElement | null, spea
     if (speakerNameSlots.length > 0 && typeof document.addEventListener === 'function') {
       document.addEventListener('devcon26:speakers-updated', () => {
         for (const slot of speakerNameSlots) {
-          const currentName = slot.person.children[1] ?? slot.person.lastElementChild;
+          const currentName = slot.textWrap
+            ? slot.textWrap.children[0]
+            : (slot.person.children[1] ?? slot.person.lastElementChild);
           const nextName = createSpeakerNameElement(slot.speaker, true);
 
           if (!currentName) continue;

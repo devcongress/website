@@ -383,6 +383,8 @@ if (!EVENT_SUBMISSIONS_ENABLED) {
 </Base>
 
 <script>
+  import { compressImageFileForUpload } from '../../lib/compress-upload-image';
+
   interface SubmissionErrorResponse {
     error?: {
       code?: string;
@@ -1273,9 +1275,13 @@ if (!EVENT_SUBMISSIONS_ENABLED) {
     clearFieldError('cover');
   }
 
-  function validateCover(file: File | null): string | null {
+  function validateCover(file: File | null, maxBytes = 15 * 1024 * 1024): string | null {
     if (!file || !file.name) return null;
-    if (file.size > 5 * 1024 * 1024) return 'Image must be 5MB or smaller.';
+    if (file.size > maxBytes) {
+      return maxBytes > 5 * 1024 * 1024
+        ? 'Image must be 15MB or smaller before compression.'
+        : 'Image must be 5MB or smaller.';
+    }
     if (!['image/avif', 'image/jpeg', 'image/png', 'image/webp'].includes(file.type)) return 'Use an AVIF, JPEG, PNG, or WebP image.';
     return null;
   }
@@ -1593,17 +1599,26 @@ if (!EVENT_SUBMISSIONS_ENABLED) {
       if (organizerEmailInput instanceof HTMLInputElement) organizerEmailInput.value = emailCheck.normalizedEmail;
       setSubmissionStage('submitting');
 
-      const requestBody = coverFile
+      const uploadCover = coverFile
+        ? await compressImageFileForUpload(coverFile, { maxEdge: 1600, targetMaxBytes: 350 * 1024 })
+        : null;
+      const postCompressError = validateCover(uploadCover, 5 * 1024 * 1024);
+      if (postCompressError) {
+        const element = showFieldError('cover', postCompressError);
+        if (element) revealAndFocus(element);
+        return;
+      }
+      const requestBody = uploadCover
         ? (() => {
             const body = new FormData();
             Object.entries(payload).forEach(([key, value]) => {
               if (value !== undefined) body.set(key, value);
             });
-            body.set('cover', coverFile);
+            body.set('cover', uploadCover);
             return body;
           })()
         : JSON.stringify(payload);
-      const response = coverFile
+      const response = uploadCover
         ? await submitCoverRequest(endpoint, requestBody as FormData)
         : await fetch(endpoint, {
             method: 'POST',

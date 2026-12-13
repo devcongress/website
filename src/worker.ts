@@ -3,7 +3,11 @@
 import { ATTENDANCE_RELAY_PATH } from './lib/devcon26-attendance-counter';
 import { serveAttendanceCounter } from './lib/devcon26-attendance-relay';
 import { SPEAKERS_RELAY_PATH } from './lib/devcon26-speakers';
-import { serveDevcon26SpeakerPhoto, serveDevcon26Speakers } from './lib/devcon26-speakers-relay';
+import {
+  serveDevcon26ProgrammeSpeakerPhoto,
+  serveDevcon26SpeakerPhoto,
+  serveDevcon26Speakers,
+} from './lib/devcon26-speakers-relay';
 import { SPONSORS_RELAY_PATH } from './lib/devcon26-sponsors';
 import { serveDevcon26SponsorLogo, serveDevcon26Sponsors } from './lib/devcon26-sponsors-relay';
 import { renderPublicBadgePage, renderPublicBadgeSvg } from './lib/devcon26-public-badge';
@@ -24,6 +28,7 @@ interface Env {
 
 const EVENT_ROUTE = /^\/events\/([a-zA-Z0-9][a-zA-Z0-9_-]{0,239})\/?$/;
 const SPEAKER_PHOTO_RELAY_ROUTE = /^\/devcon26\/api\/speakers\/([0-9a-fA-F-]{36})\/photo\/?$/;
+const PROGRAMME_SPEAKER_PHOTO_RELAY_ROUTE = /^\/devcon26\/api\/programme\/speakers\/([^/]{1,128})\/photo\/?$/;
 const SPONSOR_LOGO_RELAY_ROUTE = /^\/devcon26\/api\/sponsors\/([a-z0-9][a-z0-9_-]{0,63})\/logo\/?$/;
 const SOCIAL_CARD_ROUTE = /^\/devcon26\/cards\/([A-Za-z0-9_-]{22,80})\/?$/;
 const SOCIAL_CARD_IMAGE_ROUTE = /^\/devcon26\/cards\/([A-Za-z0-9_-]{22,80})\/image\/?$/;
@@ -71,6 +76,12 @@ export default {
     if (speakerPhotoMatch) {
       if (!isReadableMethod(request.method)) return methodNotAllowed();
       return serveDevcon26SpeakerPhoto(request, speakerPhotoMatch[1], context);
+    }
+
+    const programmeSpeakerPhotoMatch = url.pathname.match(PROGRAMME_SPEAKER_PHOTO_RELAY_ROUTE);
+    if (programmeSpeakerPhotoMatch) {
+      if (!isReadableMethod(request.method)) return methodNotAllowed();
+      return serveDevcon26ProgrammeSpeakerPhoto(request, programmeSpeakerPhotoMatch[1], context);
     }
 
     if (url.pathname === SPONSORS_RELAY_PATH) {
@@ -252,9 +263,11 @@ async function serveLiveSocialCardImage(request: Request, slug: string): Promise
     const image = await fetchLiveDevcon26SocialCardImage(slug);
 
     if (!image) return notFound();
-    const contentType = image.headers.get('Content-Type');
+    const contentType = image.headers.get('Content-Type')?.split(';')[0]?.trim().toLowerCase();
 
-    if (!contentType?.startsWith('image/')) return serviceUnavailable('Social card image temporarily unavailable');
+    if (!contentType || !['image/png', 'image/jpeg', 'image/webp', 'image/avif'].includes(contentType)) {
+      return serviceUnavailable('Social card image temporarily unavailable');
+    }
     return responseForMethod(new Response(image.body, {
       headers: {
         ...cacheHeaders(300),

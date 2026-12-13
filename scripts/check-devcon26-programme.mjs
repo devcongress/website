@@ -17,6 +17,7 @@ const bundle = await build({
 class Element {
   constructor(tag) {
     this.tag = tag;
+    this.tagName = tag.toUpperCase();
     this.children = [];
     this.attributes = {};
     this.listeners = {};
@@ -31,10 +32,24 @@ class Element {
   append(...children) {
     for (const child of children) {
       if (child.tag === 'fragment') {
-        this.children.push(...child.children);
+        for (const nested of child.children) {
+          nested.parent = this;
+          this.children.push(nested);
+        }
       } else {
+        child.parent = this;
         this.children.push(child);
       }
+    }
+  }
+
+  replaceWith(replacement) {
+    if (!this.parent) return;
+    const index = this.parent.children.indexOf(this);
+
+    if (index >= 0) {
+      replacement.parent = this.parent;
+      this.parent.children[index] = replacement;
     }
   }
 
@@ -344,6 +359,8 @@ assert.equal(previewRequest.href, 'https://feature-devcon26-live-programme-devco
 // Bio links: regular speakers present in #speakers link to their bio spread; Moderator, Keynote, and missing speakers stay plain spans
 const bioLinkModule = { exports: {} };
 let scrolledTarget = null;
+let speakersUpdatedListener = null;
+let speakersSectionReady = false;
 const edemSpread = new Element('article');
 edemSpread.setAttribute('data-speaker-spread', '');
 edemSpread.setAttribute('data-speaker-id', 'edem-1');
@@ -353,7 +370,7 @@ const edemBio = new Element('div');
 edemBio.id = 'speaker-bio-edem-1';
 edemSpread.querySelector = (selector) => (selector.includes('speaker-bio') ? edemBio : null);
 const speakersSectionMock = {
-  querySelectorAll: () => [edemSpread],
+  querySelectorAll: () => (speakersSectionReady ? [edemSpread] : []),
 };
 
 vm.runInNewContext(bundle.outputFiles[0].text, {
@@ -366,6 +383,9 @@ vm.runInNewContext(bundle.outputFiles[0].text, {
     createElement: tag => new Element(tag),
     createDocumentFragment: () => new Element('fragment'),
     querySelector: (selector) => (selector === '[data-devcon26-speakers]' ? speakersSectionMock : null),
+    addEventListener: (event, cb) => {
+      if (event === 'devcon26:speakers-updated') speakersUpdatedListener = cb;
+    },
   },
   fetch: async () => ({
     ok: true,
@@ -374,7 +394,29 @@ vm.runInNewContext(bundle.outputFiles[0].text, {
       rows: [
         { id: 'open', time: '9:00 AM', title: 'Opening Remarks', description: '', type: 'talk', speakers: [] },
         { id: 'key', time: '9:10 AM', title: 'Keynote Address', description: '', type: 'keynote', speakers: [{ id: 'elsie', name: 'Dr Elsie Kauffman', photoUrl: null }] },
-        { id: 't1', time: '9:40 AM', title: 'Architecture', description: '', type: 'talk', speakers: [{ id: 'edem-1', name: 'Edem Kumodzi', photoUrl: null }, { id: 'other', name: 'Other Speaker', photoUrl: null }] },
+        { id: 't1', time: '9:40 AM', title: 'Architecture', description: '', type: 'talk', speakers: [{ id: 'edem-1', name: 'Edem Kumodzi', photoUrl: 'https://em.devcongress.org/api/public/annual-conference/2026/programme/speakers/11162211-8cc4-4329-bcbd-14cb339f1b05/photo?v=AbCdEfGhIjKlMnOp' }, { id: 'other', name: 'Other Speaker', photoUrl: null }] },
+        {
+          id: 'panel-1',
+          time: '2:00 PM',
+          title: 'Panel Discussion',
+          description: 'Building resilient teams',
+          type: 'panel',
+          speakers: [
+            {
+              id: 'custom-mod',
+              name: 'Kofi Mensah',
+              photoUrl: 'https://em.devcongress.org/api/public/annual-conference/2026/programme/speakers/dddddddd-dddd-4ddd-8ddd-dddddddddddd/photo?v=1234567890abcdef',
+              role: 'Moderator',
+              externalUrl: 'https://www.linkedin.com/in/kofimensah/',
+            },
+            {
+              id: 'edem-1',
+              name: 'Edem Kumodzi',
+              photoUrl: null,
+              role: 'Panelist',
+            },
+          ],
+        },
       ],
     }),
   }),
@@ -382,11 +424,16 @@ vm.runInNewContext(bundle.outputFiles[0].text, {
 
 const bioLinkProgramme = createRoot();
 await bioLinkModule.exports.initializeDevcon26Programme(bioLinkProgramme, createRoot());
+speakersSectionReady = true;
+speakersUpdatedListener?.();
 const bioSlots = bioLinkProgramme.list.children;
 const modNameEl = bioSlots[0].children[1].children[0].children[1].children[0].children[1];
 const keynoteNameEl = bioSlots[1].children[1].children[0].children[1].children[0].children[1];
 const edemNameEl = bioSlots[2].children[1].children[0].children[1].children[0].children[1];
 const otherNameEl = bioSlots[2].children[1].children[0].children[1].children[1].children[1];
+const panelSpeakersEl = bioSlots[3].children[1].children[0].children[1];
+const panelModWrap = panelSpeakersEl.children[0].children[1];
+const panelPanelistWrap = panelSpeakersEl.children[1].children[1];
 
 assert.equal(modNameEl.children[0].tag, 'a');
 assert.equal(modNameEl.children[0].href, 'https://www.linkedin.com/in/angelaasante/');
@@ -397,8 +444,23 @@ assert.equal(keynoteNameEl.href, 'https://www.linkedin.com/in/elsie-effah-kaufma
 assert.equal(edemNameEl.tag, 'a');
 assert.equal(edemNameEl.href, '#speaker-bio-edem-1');
 assert.equal(otherNameEl.tag, 'span');
+assert.equal(panelModWrap.children[0].tag, 'a');
+assert.equal(panelModWrap.children[0].href, 'https://www.linkedin.com/in/kofimensah/');
+assert.equal(panelModWrap.children[0].textContent, 'Kofi Mensah');
+assert.equal(panelModWrap.children[1].textContent, 'Moderator');
+assert.equal(
+  panelSpeakersEl.children[0].children[0].children[0].src,
+  '/devcon26/api/programme/speakers/dddddddd-dddd-4ddd-8ddd-dddddddddddd/photo?v=1234567890abcdef',
+);
+assert.equal(panelPanelistWrap.children[0].tag, 'a');
+assert.equal(panelPanelistWrap.children[0].href, '#speaker-bio-edem-1');
+assert.equal(panelPanelistWrap.children[0].textContent, 'Edem Kumodzi');
+assert.equal(panelPanelistWrap.children[1].textContent, 'Panelist');
 edemNameEl.click();
 assert.equal(scrolledTarget?.behavior, 'smooth');
 assert.equal(scrolledTarget?.block, 'center');
+const edemAvatarImg = bioSlots[2].children[1].children[0].children[1].children[0].children[0].children[0];
+assert.equal(edemAvatarImg.tag, 'img');
+assert.equal(edemAvatarImg.src, '/devcon26/api/programme/speakers/11162211-8cc4-4329-bcbd-14cb339f1b05/photo?v=AbCdEfGhIjKlMnOp');
 
 console.log('PASS programme: slot grouping, room filtering, speaker fallback, safe text, broken photos, empty and failure states.');

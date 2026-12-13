@@ -1,3 +1,4 @@
+import { encodeCanvasRasterBlob } from './compress-upload-image';
 import { layoutDigitalBadgeName, loadDigitalBadgeFont, paintDigitalBadge, type DigitalBadgeRole } from './devcon26-digital-badge';
 
 type Role = DigitalBadgeRole;
@@ -313,14 +314,15 @@ export function initializeDevcon26SocialCard(page: HTMLElement): void {
     setStatus('Preparing your photo…');
     try {
       const body = new FormData();
-      const derivative = await croppedPhoto(imageUrl, cropValues());
+      const { blob: derivative, mimeType } = await croppedPhoto(imageUrl, cropValues());
+      const ext = mimeType === 'image/webp' ? 'webp' : mimeType === 'image/jpeg' ? 'jpg' : 'png';
 
-      body.set('photo', derivative, 'devcon26-card-photo.png');
+      body.set('photo', derivative, `devcon26-card-photo.${ext}`);
       card = await request('/photo', { method: 'POST', body });
       card = await request('', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ crop: { x: 0.5, y: 0.5, scale: 1 } }) });
       URL.revokeObjectURL(imageUrl);
       imageUrl = URL.createObjectURL(derivative);
-      photoFile = new File([derivative], 'saved-photo.png', { type: 'image/png' });
+      photoFile = new File([derivative], `saved-photo.${ext}`, { type: mimeType });
       selectedFile = null;
       render();
       setStatus('Photo saved.');
@@ -435,7 +437,10 @@ export function initializeDevcon26SocialCard(page: HTMLElement): void {
   void load();
 }
 
-async function croppedPhoto(source: string, crop: { x: number; y: number; scale: number }): Promise<Blob> {
+async function croppedPhoto(
+  source: string,
+  crop: { x: number; y: number; scale: number },
+): Promise<{ blob: Blob; mimeType: string }> {
   const image = new Image();
 
   image.src = source;
@@ -454,9 +459,6 @@ async function croppedPhoto(source: string, crop: { x: number; y: number; scale:
   const top = (canvas.height - height) * crop.y;
 
   context.drawImage(image, left, top, width, height);
-  const result = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
 
-  if (!result) throw new Error('We couldn’t prepare this photo.');
-
-  return result;
+  return encodeCanvasRasterBlob(canvas, [0.85, 0.76, 0.66], 180 * 1024);
 }

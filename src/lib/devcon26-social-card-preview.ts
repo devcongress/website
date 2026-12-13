@@ -1,3 +1,4 @@
+import { compressImageFileForUpload } from './compress-upload-image';
 import { layoutDigitalBadgeName, paintDigitalBadge } from './devcon26-digital-badge';
 
 type PhotoCrop = { zoom: number; x: number; y: number };
@@ -873,9 +874,14 @@ export function initializeDevcon26SocialCardPreview(
       // successful remote write for that seat.
       photoUploadQueues[seatIndex] = previousUpload.catch(() => {}).then(async () => {
         if (photoUploadVersions[seatIndex] !== uploadVersion) return;
+        const uploadPhoto = await compressImageFileForUpload(file, {
+          maxEdge: 1080,
+          targetMaxBytes: 200 * 1024,
+        });
+        if (photoUploadVersions[seatIndex] !== uploadVersion) return;
         const body = new FormData();
 
-        body.set('photo', file, file.name);
+        body.set('photo', uploadPhoto, uploadPhoto.name);
         await buyerRequest(`/seats/${seatNumber}/photo`, { method: 'POST', body });
         await buyerRequest(`/seats/${seatNumber}`, {
           method: 'PATCH',

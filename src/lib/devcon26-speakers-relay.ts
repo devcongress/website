@@ -5,7 +5,7 @@ import {
   parsePublicSpeakersPayload,
 } from './devcon26-speakers';
 
-const JSON_CACHE_CONTROL = 'public, max-age=0, s-maxage=300, stale-while-revalidate=600, must-revalidate';
+const JSON_CACHE_CONTROL = 'no-store';
 const PHOTO_CACHE_CONTROL = 'public, max-age=3600, s-maxage=86400, stale-while-revalidate=86400';
 const UNVERSIONED_PHOTO_CACHE_CONTROL = 'public, max-age=300, s-maxage=3600, stale-while-revalidate=3600';
 const EMS_PUBLIC_PROGRAMME_SPEAKERS_PATH = '/api/public/annual-conference/2026/programme/speakers';
@@ -74,18 +74,11 @@ async function readBoundedBytes(response: Response, maxBytes: number): Promise<U
   return combined;
 }
 
-export async function serveDevcon26Speakers(request: Request, context?: ExecutionContext): Promise<Response> {
-  const cache = edgeCache();
-  const cacheKey = new Request(new URL('/devcon26/api/speakers', request.url).toString(), { method: 'GET' });
-
-  if (cache) {
-    const hit = await cache.match(cacheKey);
-    if (hit) return forMethod(hit, request.method);
-  }
-
+export async function serveDevcon26Speakers(request: Request, _context?: ExecutionContext): Promise<Response> {
   try {
     const upstream = await fetch(new URL(EMS_PUBLIC_SPEAKERS_PATH, DEFAULT_EMS_API_ORIGIN), {
       method: 'GET',
+      cache: 'no-store',
       headers: { Accept: 'application/json' },
       redirect: 'manual',
       signal: AbortSignal.timeout(8_000),
@@ -110,12 +103,6 @@ export async function serveDevcon26Speakers(request: Request, context?: Executio
     if (etag) headers.set('ETag', etag);
 
     const response = new Response(JSON.stringify(parsed), { status: 200, headers });
-
-    if (cache) {
-      const write = cache.put(cacheKey, response.clone());
-      if (context) context.waitUntil(write);
-      else await write;
-    }
 
     return forMethod(response, request.method);
   } catch {

@@ -258,6 +258,7 @@ export async function fetchDevcon26Speakers(
   for (const endpoint of endpoints) {
     try {
       const response = await fetch(endpoint.url, {
+        cache: 'no-store',
         headers: { Accept: 'application/json' },
         signal: AbortSignal.timeout(6_000),
       });

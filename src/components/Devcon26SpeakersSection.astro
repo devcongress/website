@@ -109,6 +109,7 @@ const frameAccents = ['#111111', '#F5E642', '#E8117F'];
     DEFAULT_EMS_API_ORIGIN,
     fetchDevcon26Speakers,
     limitExpandedBioParagraphs,
+    readCachedDevcon26Speakers,
     speakerInitials,
     speakerLineupFingerprint,
     splitSpeakerName,
@@ -215,7 +216,7 @@ const frameAccents = ['#111111', '#F5E642', '#E8117F'];
             const rect = entry.boundingClientRect;
             const vh = entry.rootBounds?.height ?? window.innerHeight;
 
-            if (entry.isIntersecting && entry.intersectionRatio >= 0.14) {
+            if (entry.isIntersecting && entry.intersectionRatio >= 0.04) {
               const edge = armedFrom.get(spread);
               if (edge) playEntrance(spread, edge);
               else clearSpreadState(spread);
@@ -226,7 +227,7 @@ const frameAccents = ['#111111', '#F5E642', '#E8117F'];
             }
           }
         },
-        { threshold: [0, 0.14] },
+        { threshold: [0, 0.04] },
       );
 
       for (const spread of spreads) observer.observe(spread);
@@ -467,12 +468,19 @@ const frameAccents = ['#111111', '#F5E642', '#E8117F'];
     let currentFingerprint = section.dataset.initialFingerprint ?? '';
     const apiOrigin = section.dataset.apiOrigin || DEFAULT_EMS_API_ORIGIN;
 
-    const reconcile = async () => {
-      const liveSpeakers = await fetchDevcon26Speakers(apiOrigin);
-      if (!liveSpeakers) return;
-
+    const applySpeakers = (liveSpeakers: Devcon26Speaker[]) => {
       const nextFingerprint = speakerLineupFingerprint(liveSpeakers);
       if (nextFingerprint === currentFingerprint) return;
+
+      const beforeRect = section.getBoundingClientRect();
+      const wasBelowSpeakers = beforeRect.top < 0 && window.scrollY > 0;
+      const compensateScroll = () => {
+        if (!wasBelowSpeakers) return;
+        const heightDelta = section.getBoundingClientRect().height - beforeRect.height;
+        if (Math.abs(heightDelta) > 1) {
+          window.scrollBy({ top: heightDelta, behavior: 'instant' as ScrollBehavior });
+        }
+      };
 
       const expandedIds = new Set(
         Array.from(section.querySelectorAll<HTMLElement>('[data-speaker-spread].is-expanded'))
@@ -484,6 +492,7 @@ const frameAccents = ['#111111', '#F5E642', '#E8117F'];
 
       if (!liveSpeakers.length) {
         renderEmptyLineup(listEl);
+        compensateScroll();
         document.dispatchEvent(new CustomEvent('devcon26:speakers-updated'));
         return;
       }
@@ -496,19 +505,24 @@ const frameAccents = ['#111111', '#F5E642', '#E8117F'];
       listEl.replaceChildren(fragment);
       bindSpeakerToggles(section);
       reveals.refresh();
+      compensateScroll();
+
       document.dispatchEvent(new CustomEvent('devcon26:speakers-updated'));
     };
 
-    const scheduleIdle = () => {
-      if ('requestIdleCallback' in window) {
-        window.requestIdleCallback(() => { void reconcile(); }, { timeout: 1500 });
-      } else {
-        window.setTimeout(() => { void reconcile(); }, 180);
-      }
+    const cachedSpeakers = readCachedDevcon26Speakers();
+    if (cachedSpeakers) applySpeakers(cachedSpeakers);
+
+    const reconcile = async () => {
+      const liveSpeakers = await fetchDevcon26Speakers(apiOrigin, { forceRefresh: true });
+      if (liveSpeakers) applySpeakers(liveSpeakers);
     };
 
-    if (document.readyState === 'complete') scheduleIdle();
-    else window.addEventListener('load', scheduleIdle, { once: true });
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', () => { void reconcile(); }, { once: true });
+    } else {
+      void reconcile();
+    }
   }
 
   const section = document.querySelector<HTMLElement>('[data-devcon26-speakers]');

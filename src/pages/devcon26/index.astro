@@ -644,6 +644,9 @@ function packageEnquiryLink(sponsorship: (typeof sponsorshipPackages)[number]) {
 
     if (!programmeList && !speakersList && !partnerChapters) return;
 
+    const navEntry = performance.getEntriesByType?.('navigation')?.[0] as PerformanceNavigationTiming | undefined;
+    const isReload = navEntry?.type === 'reload';
+
     let userScrolled = false;
     let activeHash = window.location.hash;
     let frame = 0;
@@ -660,6 +663,12 @@ function packageEnquiryLink(sponsorship: (typeof sponsorshipPackages)[number]) {
       }
     };
 
+    const initialTarget = getTarget();
+
+    if (isReload && initialTarget && window.scrollY > 0 && Math.abs(initialTarget.getBoundingClientRect().top) > 160) {
+      userScrolled = true;
+    }
+
     const realign = () => {
       if (userScrolled) return;
       const target = getTarget();
@@ -667,7 +676,7 @@ function packageEnquiryLink(sponsorship: (typeof sponsorshipPackages)[number]) {
       if (!target) return;
       window.cancelAnimationFrame(frame);
       frame = window.requestAnimationFrame(() => {
-        if (!userScrolled) target.scrollIntoView({ behavior: 'auto', block: 'start' });
+        if (!userScrolled) target.scrollIntoView({ behavior: 'instant' as ScrollBehavior, block: 'start' });
       });
     };
 
@@ -1341,6 +1350,10 @@ function packageEnquiryLink(sponsorship: (typeof sponsorshipPackages)[number]) {
     margin: 0;
     padding: 0;
     list-style: none;
+  }
+
+  .programme[data-programme]:not([data-programme-settled]) .programme-list:empty {
+    min-height: clamp(900px, 140vh, 2200px);
   }
 
   .programme-list :global(li) {

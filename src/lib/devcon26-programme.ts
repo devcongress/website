@@ -736,6 +736,9 @@ export async function initializeDevcon26Programme(root: HTMLElement | null, spea
   }
 
   const renderProgramme = (programme: z.infer<typeof programmeSchema>) => {
+    const beforeRect = typeof root.getBoundingClientRect === 'function' ? root.getBoundingClientRect() : null;
+    const wasBelowProgramme = Boolean(beforeRect && beforeRect.top < 0 && (window.scrollY ?? 0) > 0);
+
     stopSlotReveals();
     activeSyncIndicator = null;
     const sponsorMap = parseProgrammeSponsors(root);
@@ -946,6 +949,7 @@ export async function initializeDevcon26Programme(root: HTMLElement | null, spea
     activeSponsorRowSlots = sponsorRowSlots;
 
     list.replaceChildren(fragment);
+    root.setAttribute('data-programme-settled', 'true');
     syncDayPartHeaders(list);
     stopSlotReveals = observeProgrammeSlotReveals(list);
 
@@ -1023,6 +1027,14 @@ export async function initializeDevcon26Programme(root: HTMLElement | null, spea
 
     status.hidden = programme.rows.length > 0;
     status.textContent = programme.rows.length ? '' : 'The programme will be announced here soon.';
+
+    if (wasBelowProgramme && beforeRect && typeof root.getBoundingClientRect === 'function' && typeof window.scrollBy === 'function') {
+      const heightDelta = root.getBoundingClientRect().height - beforeRect.height;
+
+      if (Math.abs(heightDelta) > 1) {
+        window.scrollBy({ top: heightDelta, behavior: 'instant' as ScrollBehavior });
+      }
+    }
   };
 
   const cachedProgramme = readCachedProgramme();
@@ -1079,6 +1091,7 @@ export async function initializeDevcon26Programme(root: HTMLElement | null, spea
       if (speakerStatus) speakerStatus.textContent = 'Speakers could not be loaded. Please try again later.';
     }
   } finally {
+    root.setAttribute('data-programme-settled', 'true');
     root.setAttribute('aria-busy', 'false');
     speakerRoot?.setAttribute('aria-busy', 'false');
   }

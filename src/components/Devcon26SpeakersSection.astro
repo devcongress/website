@@ -472,6 +472,16 @@ const frameAccents = ['#111111', '#F5E642', '#E8117F'];
       const nextFingerprint = speakerLineupFingerprint(liveSpeakers);
       if (nextFingerprint === currentFingerprint) return;
 
+      const beforeRect = section.getBoundingClientRect();
+      const wasBelowSpeakers = beforeRect.top < 0 && window.scrollY > 0;
+      const compensateScroll = () => {
+        if (!wasBelowSpeakers) return;
+        const heightDelta = section.getBoundingClientRect().height - beforeRect.height;
+        if (Math.abs(heightDelta) > 1) {
+          window.scrollBy({ top: heightDelta, behavior: 'instant' as ScrollBehavior });
+        }
+      };
+
       const expandedIds = new Set(
         Array.from(section.querySelectorAll<HTMLElement>('[data-speaker-spread].is-expanded'))
           .map((node) => node.dataset.speakerId)
@@ -482,6 +492,7 @@ const frameAccents = ['#111111', '#F5E642', '#E8117F'];
 
       if (!liveSpeakers.length) {
         renderEmptyLineup(listEl);
+        compensateScroll();
         document.dispatchEvent(new CustomEvent('devcon26:speakers-updated'));
         return;
       }
@@ -494,6 +505,8 @@ const frameAccents = ['#111111', '#F5E642', '#E8117F'];
       listEl.replaceChildren(fragment);
       bindSpeakerToggles(section);
       reveals.refresh();
+      compensateScroll();
+
       document.dispatchEvent(new CustomEvent('devcon26:speakers-updated'));
     };
 

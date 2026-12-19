@@ -70,17 +70,19 @@ export function initDevcon26MerchAndDock(): void {
 
   const evaluateState = () => {
     const pastHero = !heroInView || (heroSection ? heroSection.getBoundingClientRect().bottom <= 64 : window.scrollY > 420);
-    const showMerch = pastHero
-      && merchEnabled
+    const showMerch = merchEnabled
       && !merchSection.hidden
       && merchSection.getBoundingClientRect().top > window.innerHeight * 0.72;
+    const showTop = pastHero;
+    const dockVisible = showMerch || showTop;
 
-    dock.dataset.visible = pastHero ? 'true' : 'false';
+    dock.dataset.visible = dockVisible ? 'true' : 'false';
     dock.dataset.showMerch = showMerch ? 'true' : 'false';
+    dock.dataset.showTop = showTop ? 'true' : 'false';
 
-    if (pastHero) {
+    if (dockVisible) {
       dock.removeAttribute('aria-hidden');
-      topButton.tabIndex = 0;
+      topButton.tabIndex = showTop ? 0 : -1;
       merchButton.tabIndex = showMerch ? 0 : -1;
     } else {
       dock.setAttribute('aria-hidden', 'true');

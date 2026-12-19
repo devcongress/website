@@ -149,7 +149,10 @@ const site        = siteEntries[0]!.data;
 
   /* ─── Reset ──────────────────────────────────────────────── */
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-  html { scroll-behavior: auto; }
+  html {
+    scroll-behavior: auto;
+    overflow-x: clip;
+  }
   @media (prefers-reduced-motion: no-preference) {
     html.has-smooth-scroll { scroll-behavior: smooth; }
   }

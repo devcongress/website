@@ -2,6 +2,7 @@
 import { getCollection } from 'astro:content';
 import Base from '../layouts/Base.astro';
 import HeroSection from '../components/HeroSection.astro';
+import Devcon26ResourcesStrip from '../components/Devcon26ResourcesStrip.astro';
 import StatsBar from '../components/StatsBar.astro';
 import MissionSection from '../components/MissionSection.astro';
 import RolesMarquee from '../components/RolesMarquee.astro';
@@ -29,6 +30,7 @@ const events      = await getEvents();
       donationPath={site.donation_path}
       youtubeEmbedUrl={site.youtube_embed_url}
     />
+    <Devcon26ResourcesStrip variant="home" />
     <StatsBar stats={site.stats} />
     <MissionSection mission={site.mission_section} slackUrl={site.community_slack_url} />
     <RolesMarquee roles={site.roles} />

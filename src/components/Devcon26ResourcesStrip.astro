@@ -1,0 +1,666 @@
+---
+import { DEFAULT_EMS_API_ORIGIN } from '../lib/devcon26-resources';
+
+interface Props {
+  variant?: 'home' | 'devcon26';
+  apiOrigin?: string;
+}
+
+const {
+  variant = 'devcon26',
+  apiOrigin = import.meta.env.PUBLIC_DEVCON26_API_ORIGIN?.trim() || DEFAULT_EMS_API_ORIGIN,
+} = Astro.props;
+---
+
+<section
+  class:list={[
+    'resources-strip',
+    variant === 'home' ? 'resources-strip--home container' : 'resources-strip--devcon26 page-shell',
+  ]}
+  aria-labelledby="resources-strip-title"
+  data-resources-strip
+  data-api-origin={apiOrigin}
+>
+  <div class="folder-shell">
+    <div class="folder-tab">
+      <span class="live-dot" aria-hidden="true"></span>
+      <span>Live at DevCon26 · Resources</span>
+    </div>
+
+    <div class="folder-body">
+      <div class="folder-header">
+        <div class="folder-heading">
+          <h2 id="resources-strip-title" class="folder-title">Conference Resource Desk</h2>
+          <p class="folder-subtitle" data-resources-subtitle>
+            Live docs, sheets, slides, and session links shared by the DevCon26 team.
+          </p>
+        </div>
+
+        <div class="folder-header-actions">
+          <span class="folder-count" data-resources-count hidden></span>
+          <a class="folder-all-link" href="/devcon26/resources">
+            View all resources <span class="folder-all-arrow" aria-hidden="true">→</span>
+          </a>
+        </div>
+      </div>
+
+      <div class="folder-pocket" data-resources-pocket>
+        <a class="folder-empty-card" href="/devcon26/resources" data-resources-empty>
+          <span class="folder-empty-icon" aria-hidden="true">
+            <svg viewBox="0 0 36 36" fill="none">
+              <rect x="4" y="8" width="28" height="22" rx="4" fill="#F7E4AD" stroke="#111111" stroke-width="2" />
+              <path d="M4 12a4 4 0 0 1 4-4h6l2.5 3H28a4 4 0 0 1 4 4v11a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4V12Z" fill="#FFFDF7" stroke="#111111" stroke-width="2" />
+              <rect x="10" y="16" width="16" height="2.4" rx="1.2" fill="#E8117F" />
+              <rect x="10" y="21" width="11" height="2.4" rx="1.2" fill="#111111" opacity="0.28" />
+            </svg>
+          </span>
+          <span class="folder-empty-copy">
+            <span class="folder-empty-badge">Resource Folder</span>
+            <strong class="folder-empty-headline">
+              Conference resources are live here — docs, sheets &amp; session links
+            </strong>
+            <span class="folder-empty-note">
+              Open the resource desk for slides, shared notes, forms, and venue guides.
+            </span>
+          </span>
+          <span class="folder-empty-cta">
+            Open desk <span aria-hidden="true">→</span>
+          </span>
+        </a>
+
+        <div class="folder-grid" data-resources-grid role="list" hidden></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+  import {
+    DEFAULT_EMS_API_ORIGIN,
+    createResourceKindIcon,
+    fetchDevcon26Resources,
+    getResourceKindMeta,
+    resourceDisplayHost,
+    safeResourceUrl,
+    sortDevcon26Resources,
+    type Devcon26Resource,
+  } from '../lib/devcon26-resources';
+
+  function initResourcesStrips() {
+    const strips = document.querySelectorAll<HTMLElement>('[data-resources-strip]');
+
+    strips.forEach((strip) => {
+      const apiOrigin = strip.dataset.apiOrigin || DEFAULT_EMS_API_ORIGIN;
+      const grid = strip.querySelector<HTMLElement>('[data-resources-grid]');
+      const emptyCard = strip.querySelector<HTMLElement>('[data-resources-empty]');
+      const countBadge = strip.querySelector<HTMLElement>('[data-resources-count]');
+      const scopeAttr = strip.getAttributeNames().find((attr) => attr.startsWith('data-astro-cid-'));
+
+      if (!grid || !emptyCard) return;
+
+      const createScoped = <K extends keyof HTMLElementTagNameMap>(tag: K): HTMLElementTagNameMap[K] => {
+        const el = document.createElement(tag);
+        if (scopeAttr) el.setAttribute(scopeAttr, '');
+        return el;
+      };
+
+      const applyScope = (el: Element) => {
+        if (scopeAttr) el.setAttribute(scopeAttr, '');
+        for (const child of el.children) applyScope(child);
+      };
+
+      const buildPaperCard = (resource: Devcon26Resource): HTMLElement | null => {
+        const safeUrl = safeResourceUrl(resource.url);
+        if (!safeUrl) return null;
+
+        const meta = getResourceKindMeta(resource.kind);
+        const item = createScoped('div');
+        item.className = 'paper-card-slot';
+        item.setAttribute('role', 'listitem');
+
+        const card = createScoped('a');
+        card.className = resource.featured ? 'paper-card is-featured' : 'paper-card';
+        card.href = safeUrl;
+        card.target = '_blank';
+        card.rel = 'noopener noreferrer';
+
+        const topRow = createScoped('div');
+        topRow.className = 'paper-card-top';
+
+        const kindPill = createScoped('span');
+        kindPill.className = 'paper-tab-pill';
+        kindPill.style.backgroundColor = meta.bgColor;
+        kindPill.style.color = meta.textColor;
+
+        const icon = createResourceKindIcon(resource.kind);
+        icon.classList.add('paper-tab-icon');
+        applyScope(icon);
+
+        const badgeText = createScoped('span');
+        badgeText.textContent = meta.shortBadge;
+
+        kindPill.append(icon, badgeText);
+        topRow.append(kindPill);
+
+        if (resource.featured) {
+          const featuredTag = createScoped('span');
+          featuredTag.className = 'paper-featured-tag';
+          featuredTag.textContent = 'Featured';
+          topRow.append(featuredTag);
+        }
+
+        const title = createScoped('h3');
+        title.className = 'paper-card-title';
+        title.textContent = resource.title;
+
+        card.append(topRow, title);
+
+        if (resource.description) {
+          const desc = createScoped('p');
+          desc.className = 'paper-card-desc';
+          desc.textContent = resource.description;
+          card.append(desc);
+        }
+
+        const foot = createScoped('div');
+        foot.className = 'paper-card-foot';
+
+        const sourceLabel = createScoped('span');
+        sourceLabel.className = 'paper-card-source';
+        sourceLabel.textContent = resource.category || resourceDisplayHost(safeUrl) || meta.label;
+
+        const openCue = createScoped('span');
+        openCue.className = 'paper-card-open';
+        openCue.append('Open ');
+        const arrow = createScoped('span');
+        arrow.className = 'paper-open-arrow';
+        arrow.setAttribute('aria-hidden', 'true');
+        arrow.textContent = '↗';
+        openCue.append(arrow);
+
+        foot.append(sourceLabel, openCue);
+        card.append(foot);
+        item.append(card);
+
+        return item;
+      };
+
+      const hydrate = async () => {
+        const payload = await fetchDevcon26Resources(apiOrigin);
+        if (!payload || payload.resources.length === 0) return;
+
+        const sorted = sortDevcon26Resources(payload.resources);
+        const topFour = sorted.slice(0, 4);
+        const cards = topFour
+          .map(buildPaperCard)
+          .filter((node): node is HTMLElement => Boolean(node));
+
+        if (!cards.length) return;
+
+        grid.replaceChildren(...cards);
+        grid.hidden = false;
+        emptyCard.hidden = true;
+
+        if (countBadge) {
+          countBadge.textContent = `${payload.resources.length} live`;
+          countBadge.hidden = false;
+        }
+      };
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', () => { void hydrate(); }, { once: true });
+      } else {
+        void hydrate();
+      }
+    });
+  }
+
+  initResourcesStrips();
+</script>
+
+<style>
+  .resources-strip--devcon26 {
+    padding-block: 8px 46px;
+  }
+
+  .resources-strip--home {
+    padding-top: 0;
+    padding-bottom: var(--s7);
+  }
+
+  .folder-shell {
+    position: relative;
+  }
+
+  .folder-tab {
+    position: relative;
+    z-index: 2;
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: -2px;
+    padding: 9px 18px 10px;
+    border: 2px solid var(--black);
+    border-bottom: 0;
+    border-radius: 12px 12px 0 0;
+    background: #f7e4ad;
+    color: var(--black);
+    font-family: var(--font-body);
+    font-size: var(--text-xs);
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    line-height: 1.2;
+    text-transform: uppercase;
+  }
+
+  .live-dot {
+    width: 8px;
+    height: 8px;
+    flex-shrink: 0;
+    border-radius: 50%;
+    background: var(--pink);
+    animation: resource-live-pulse 2.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  }
+
+  @keyframes resource-live-pulse {
+    0%, 100% {
+      opacity: 1;
+      transform: scale(1);
+    }
+    50% {
+      opacity: 0.45;
+      transform: scale(0.82);
+    }
+  }
+
+  .folder-body {
+    position: relative;
+    z-index: 1;
+    padding: clamp(20px, 3vw, 30px);
+    border: 2px solid var(--black);
+    border-radius: 0 var(--r-lg) var(--r-lg) var(--r-lg);
+    background: #fffdf7;
+    box-shadow: var(--shadow-solid-lg);
+  }
+
+  .folder-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 14px 24px;
+    padding-bottom: 18px;
+    border-bottom: 1.5px solid var(--border-light);
+  }
+
+  .folder-heading {
+    min-width: 0;
+  }
+
+  .folder-title {
+    margin: 0;
+    color: var(--black);
+    font-family: var(--font-display);
+    font-size: clamp(22px, 2.4vw, 30px);
+    font-weight: 600;
+    letter-spacing: var(--tracking-heading);
+    line-height: 1.15;
+  }
+
+  .folder-subtitle {
+    margin: 6px 0 0;
+    color: var(--text-mid);
+    font-size: var(--text-sm);
+    line-height: 1.5;
+  }
+
+  .folder-header-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .folder-count {
+    padding: 5px 10px;
+    border: 2px solid var(--black);
+    border-radius: var(--r-full);
+    background: var(--yellow);
+    color: var(--black);
+    font-size: var(--text-xs);
+    font-weight: 700;
+    line-height: 1;
+  }
+
+  .folder-all-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 9px 16px;
+    border: 2px solid var(--black);
+    border-radius: var(--r-full);
+    background: var(--bg-white);
+    color: var(--black);
+    font-size: var(--text-sm);
+    font-weight: 700;
+    line-height: 1.2;
+    white-space: nowrap;
+    transition: transform 160ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .folder-all-arrow {
+    display: inline-block;
+    transition: transform 160ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .folder-all-link:focus-visible,
+  .folder-empty-card:focus-visible,
+  .paper-card:focus-visible {
+    outline: 3px solid var(--pink);
+    outline-offset: 3px;
+  }
+
+  .folder-pocket {
+    margin-top: 20px;
+  }
+
+  .folder-empty-card {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 16px 20px;
+    padding: 18px 20px;
+    border: 2px solid var(--black);
+    border-radius: var(--r-md);
+    background: var(--yellow-bg);
+    color: var(--black);
+    box-shadow: var(--shadow-solid-sm);
+    transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .folder-empty-card[hidden],
+  .folder-grid[hidden],
+  .folder-count[hidden] {
+    display: none;
+  }
+
+  .folder-empty-icon {
+    flex-shrink: 0;
+    width: 44px;
+    height: 44px;
+    display: grid;
+    place-items: center;
+  }
+
+  .folder-empty-icon svg {
+    width: 40px;
+    height: 40px;
+  }
+
+  .folder-empty-copy {
+    display: flex;
+    min-width: 0;
+    flex: 1 1 280px;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .folder-empty-badge {
+    align-self: flex-start;
+    padding: 2px 8px;
+    border: 1.5px solid var(--black);
+    border-radius: var(--r-sm);
+    background: var(--yellow);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .folder-empty-headline {
+    font-family: var(--font-display);
+    font-size: clamp(17px, 1.8vw, 20px);
+    font-weight: 600;
+    line-height: 1.25;
+    color: var(--black);
+  }
+
+  .folder-empty-note {
+    color: var(--text-mid);
+    font-size: var(--text-sm);
+    line-height: 1.45;
+  }
+
+  .folder-empty-cta {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-left: auto;
+    padding: 10px 16px;
+    border: 2px solid var(--black);
+    border-radius: var(--r-full);
+    background: var(--yellow);
+    color: var(--black);
+    font-size: var(--text-sm);
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  .folder-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px;
+    padding-bottom: 6px;
+  }
+
+  .paper-card-slot {
+    min-width: 0;
+    display: flex;
+  }
+
+  .paper-card {
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    width: 100%;
+    min-width: 0;
+    flex-direction: column;
+    gap: 10px;
+    padding: 14px 16px 15px;
+    border: 2px solid var(--black);
+    border-radius: var(--r-md);
+    background: var(--bg-white);
+    color: var(--black);
+    transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .paper-card::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border: 2px solid var(--black);
+    border-radius: inherit;
+    background: #f7e4ad;
+    transform: translate(4px, 4px);
+    opacity: 0.95;
+    pointer-events: none;
+    transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), opacity 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .paper-card.is-featured::before {
+    background: var(--yellow);
+  }
+
+  .paper-card:active {
+    transform: translate(1px, 1px) scale(0.985);
+  }
+
+  .paper-card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .paper-tab-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 9px;
+    border: 1.5px solid var(--black);
+    border-radius: var(--r-sm);
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.2;
+    letter-spacing: 0.02em;
+  }
+
+  .paper-tab-icon {
+    width: 14px;
+    height: 14px;
+    flex-shrink: 0;
+  }
+
+  .paper-featured-tag {
+    padding: 2px 7px;
+    border: 1.5px solid var(--black);
+    border-radius: var(--r-full);
+    background: var(--yellow);
+    color: var(--black);
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.2;
+  }
+
+  .paper-card-title {
+    margin: 2px 0 0;
+    font-family: var(--font-display);
+    font-size: 17px;
+    font-weight: 600;
+    line-height: 1.28;
+    color: var(--black);
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+  }
+
+  .paper-card-desc {
+    margin: 0;
+    color: var(--text-mid);
+    font-size: var(--text-xs);
+    line-height: 1.48;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+  }
+
+  .paper-card-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: auto;
+    padding-top: 8px;
+    border-top: 1px solid var(--border-light);
+    font-size: 12px;
+    font-weight: 700;
+  }
+
+  .paper-card-source {
+    min-width: 0;
+    overflow: hidden;
+    color: var(--text-muted);
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .paper-card-open {
+    flex-shrink: 0;
+    color: var(--pink);
+    white-space: nowrap;
+  }
+
+  .paper-open-arrow {
+    display: inline-block;
+    transition: transform 160ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .folder-all-link:hover {
+      transform: translate(-2px, -2px);
+    }
+
+    .folder-all-link:hover .folder-all-arrow {
+      transform: translateX(3px);
+    }
+
+    .folder-empty-card:hover {
+      transform: translate(-2px, -3px);
+    }
+
+    .paper-card:hover {
+      transform: translate(-2px, -5px);
+    }
+
+    .paper-card:hover::before {
+      transform: translate(6px, 9px);
+      opacity: 1;
+    }
+
+    .paper-card:hover .paper-open-arrow {
+      transform: translate(2px, -2px);
+    }
+  }
+
+  @media (max-width: 1023px) {
+    .folder-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 640px) {
+    .resources-strip--devcon26 {
+      padding-block: 4px 36px;
+    }
+
+    .folder-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .folder-empty-cta {
+      width: 100%;
+      justify-content: center;
+      margin-left: 0;
+    }
+
+    .folder-header-actions {
+      width: 100%;
+      justify-content: space-between;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .live-dot {
+      animation: none;
+    }
+
+    .folder-all-link,
+    .folder-all-arrow,
+    .folder-empty-card,
+    .paper-card,
+    .paper-card::before,
+    .paper-open-arrow {
+      transition: none;
+      transform: none !important;
+    }
+
+    .paper-card::before {
+      transform: translate(4px, 4px) !important;
+    }
+  }
+</style>

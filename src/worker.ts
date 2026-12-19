@@ -21,6 +21,8 @@ import {
 } from './lib/devcon26-speakers-relay';
 import { SPONSORS_RELAY_PATH } from './lib/devcon26-sponsors';
 import { serveDevcon26SponsorLogo, serveDevcon26Sponsors } from './lib/devcon26-sponsors-relay';
+import { RESOURCES_RELAY_PATH } from './lib/devcon26-resources';
+import { serveDevcon26Resources } from './lib/devcon26-resources-relay';
 import { renderPublicBadgePage, renderPublicBadgeSvg } from './lib/devcon26-public-badge';
 import { PHYSICAL_BADGE_PATH } from './lib/devcon26-digital-badge';
 import { createEventsCalendar, createSingleEventCalendar } from './lib/event-calendar';
@@ -120,6 +122,11 @@ export default {
     if (url.pathname === SPONSORS_RELAY_PATH) {
       if (!isReadableMethod(request.method)) return methodNotAllowed();
       return serveDevcon26Sponsors(request, context);
+    }
+
+    if (url.pathname === RESOURCES_RELAY_PATH) {
+      if (!isReadableMethod(request.method)) return methodNotAllowed();
+      return serveDevcon26Resources(request, context);
     }
 
     const sponsorLogoMatch = url.pathname.match(SPONSOR_LOGO_RELAY_ROUTE);

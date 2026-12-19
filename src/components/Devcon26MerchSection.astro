@@ -152,13 +152,26 @@ const merchItems = [
         <div class="merch-body">
           <div class="merch-title-row">
             <h3 data-merch-name>{item.name}</h3>
-            <span class="merch-status">
+            <span class="merch-status" data-merch-status>
               <span class="merch-status-dot" aria-hidden="true"></span>
-              {item.status}
+              <span data-merch-status-text>{item.status}</span>
             </span>
           </div>
           <p class="merch-description" data-merch-description>{item.description}</p>
-          <p class="merch-meta" data-merch-detail>{item.detail}</p>
+          <div class="merch-footer">
+            <div class="merch-footer-meta">
+              <span class="merch-price" data-merch-price hidden></span>
+              <p class="merch-meta" data-merch-detail>{item.detail}</p>
+            </div>
+            <a
+              class="merch-buy-link"
+              data-merch-buy
+              href={`/devcon26/merch/checkout/?item=${encodeURIComponent(item.id)}`}
+              hidden
+            >
+              Buy <span aria-hidden="true">→</span>
+            </a>
+          </div>
         </div>
       </li>
     ))}
@@ -355,13 +368,65 @@ const merchItems = [
     line-height: 1.55;
   }
 
-  .merch-meta {
+  .merch-footer {
     margin: auto 0 0;
     padding-top: 12px;
     border-top: 1px solid rgb(17 17 17 / 7%);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .merch-footer-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .merch-price {
+    color: var(--dc-ink);
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 1.25;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .merch-price[hidden],
+  .merch-buy-link[hidden] {
+    display: none;
+  }
+
+  .merch-meta {
+    margin: 0;
     color: rgb(17 17 17 / 52%);
     font-size: 12px;
     font-weight: 500;
+  }
+
+  .merch-buy-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    flex: none;
+    min-height: 36px;
+    padding: 7px 14px;
+    border-radius: 999px;
+    background: var(--dc-ink);
+    color: #fff;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;
+    text-decoration: none;
+    transition: background-color 180ms var(--dc-ease), transform 140ms var(--dc-ease);
+  }
+
+  .merch-buy-link:focus-visible {
+    outline: 2px solid var(--dc-pink);
+    outline-offset: 2px;
   }
 
   @media (hover: hover) and (pointer: fine) {
@@ -376,6 +441,16 @@ const merchItems = [
 
     .merch-tile:hover .merch-photo {
       transform: scale(1.03);
+    }
+
+    .merch-buy-link:hover {
+      background: var(--dc-pink);
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .merch-buy-link:active {
+      transform: scale(0.97);
     }
   }
 
@@ -404,7 +479,8 @@ const merchItems = [
   @media (prefers-reduced-motion: reduce) {
     .merch-tile,
     .merch-drawing,
-    .merch-photo {
+    .merch-photo,
+    .merch-buy-link {
       transition: none;
     }
   }

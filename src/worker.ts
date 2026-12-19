@@ -2,8 +2,17 @@
 
 import { ATTENDANCE_RELAY_PATH } from './lib/devcon26-attendance-counter';
 import { serveAttendanceCounter } from './lib/devcon26-attendance-relay';
-import { MERCH_RELAY_PATH } from './lib/devcon26-merch';
-import { serveDevcon26Merch, serveDevcon26MerchImage } from './lib/devcon26-merch-relay';
+import {
+  MERCH_CHECKOUT_INIT_RELAY_PATH,
+  MERCH_CHECKOUT_VERIFY_RELAY_PATH,
+  MERCH_RELAY_PATH,
+} from './lib/devcon26-merch';
+import {
+  serveDevcon26Merch,
+  serveDevcon26MerchCheckoutInitialize,
+  serveDevcon26MerchCheckoutVerify,
+  serveDevcon26MerchImage,
+} from './lib/devcon26-merch-relay';
 import { SPEAKERS_RELAY_PATH } from './lib/devcon26-speakers';
 import {
   serveDevcon26ProgrammeSpeakerPhoto,
@@ -73,6 +82,16 @@ export default {
     if (url.pathname === MERCH_RELAY_PATH) {
       if (!isReadableMethod(request.method)) return methodNotAllowed();
       return serveDevcon26Merch(request);
+    }
+
+    if (url.pathname === MERCH_CHECKOUT_INIT_RELAY_PATH) {
+      if (request.method !== 'POST') return postMethodNotAllowed();
+      return serveDevcon26MerchCheckoutInitialize(request);
+    }
+
+    if (url.pathname === MERCH_CHECKOUT_VERIFY_RELAY_PATH) {
+      if (request.method !== 'POST') return postMethodNotAllowed();
+      return serveDevcon26MerchCheckoutVerify(request);
     }
 
     const merchImageMatch = url.pathname.match(MERCH_IMAGE_RELAY_ROUTE);
@@ -518,6 +537,17 @@ function methodNotAllowed(): Response {
     status: 405,
     headers: {
       Allow: 'GET, HEAD',
+      'Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff',
+    },
+  });
+}
+
+function postMethodNotAllowed(): Response {
+  return new Response('Method not allowed', {
+    status: 405,
+    headers: {
+      Allow: 'POST',
       'Cache-Control': 'no-store',
       'X-Content-Type-Options': 'nosniff',
     },

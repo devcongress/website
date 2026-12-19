@@ -1,9 +1,18 @@
 export const MERCH_PATH = '/api/public/annual-conference/2026/merch';
 export const MERCH_RELAY_PATH = '/devcon26/api/merch';
+export const MERCH_CHECKOUT_INIT_PATH = '/api/public/annual-conference/2026/merch/checkout/initialize';
+export const MERCH_CHECKOUT_VERIFY_PATH = '/api/public/annual-conference/2026/merch/checkout/verify';
+export const MERCH_CHECKOUT_INIT_RELAY_PATH = '/devcon26/api/merch/checkout/initialize';
+export const MERCH_CHECKOUT_VERIFY_RELAY_PATH = '/devcon26/api/merch/checkout/verify';
+export const MERCH_LAST_REF_SESSION_KEY = 'devcon26_merch_last_ref';
+export const DEFAULT_PROCESSING_FEE_RATE_BPS = 195;
 export const DEFAULT_EMS_API_ORIGIN = 'https://em.devcongress.org';
 
 const ITEM_ID_PATTERN = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 const VERSION_PATTERN = /^[A-Za-z0-9_-]{16}$/;
+const DEFAULT_SHIRT_SIZES = ['S', 'M', 'L', 'XL', '2XL'];
+
+export type MerchPaymentMode = 'live' | 'test';
 
 export interface Devcon26MerchItem {
   id: string;
@@ -14,12 +23,73 @@ export interface Devcon26MerchItem {
   detail: string;
   imageUrl: string | null;
   imageVersion: string | null;
+  priceMinor: number | null;
+  availableForSale: boolean;
+  availableSizes: string[];
 }
 
 export interface Devcon26MerchPayload {
   visible: boolean;
   updatedAt: string | null;
+  paymentMode: MerchPaymentMode;
+  processingFeeRateBasisPoints: number;
+  checkoutReady: boolean;
   items: Devcon26MerchItem[];
+}
+
+export function formatMerchCardPrice(priceMinor: number): string {
+  const whole = priceMinor % 100 === 0;
+
+  return 'GHS ' + new Intl.NumberFormat('en-GH', {
+    minimumFractionDigits: whole ? 0 : 2,
+    maximumFractionDigits: whole ? 0 : 2,
+  }).format(priceMinor / 100);
+}
+
+export function formatMerchAmount(amountMinor: number): string {
+  return 'GHS ' + new Intl.NumberFormat('en-GH', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(amountMinor / 100);
+}
+
+export function calculateMerchBreakdown(
+  subtotalMinor: number,
+  feeRateBasisPoints = DEFAULT_PROCESSING_FEE_RATE_BPS,
+): { processingFeeMinor: number; totalMinor: number } {
+  if (!Number.isSafeInteger(subtotalMinor) || subtotalMinor <= 0) {
+    return { processingFeeMinor: 0, totalMinor: 0 };
+  }
+
+  const rateBps = Number.isSafeInteger(feeRateBasisPoints) && feeRateBasisPoints > 0 && feeRateBasisPoints < 10_000
+    ? feeRateBasisPoints
+    : DEFAULT_PROCESSING_FEE_RATE_BPS;
+  const totalMinor = Math.ceil((subtotalMinor * 10_000) / (10_000 - rateBps));
+  const processingFeeMinor = Math.max(0, totalMinor - subtotalMinor);
+
+  return { processingFeeMinor, totalMinor };
+}
+
+export function safePaystackCheckoutUrl(raw: unknown): URL | null {
+  if (typeof raw !== 'string') return null;
+
+  try {
+    const parsed = new URL(raw.trim());
+
+    if (
+      parsed.protocol !== 'https:'
+      || (parsed.hostname !== 'checkout.paystack.com' && !parsed.hostname.endsWith('.paystack.com'))
+      || parsed.username
+      || parsed.password
+      || parsed.port
+    ) {
+      return null;
+    }
+
+    return parsed;
+  } catch {
+    return null;
+  }
 }
 
 export function isValidMerchItemId(id: string): boolean {
@@ -45,6 +115,17 @@ export function safeMerchImageUrl(raw: unknown): string | null {
   }
 }
 
+function emptyMerchPayload(visible: boolean): Devcon26MerchPayload {
+  return {
+    visible,
+    updatedAt: null,
+    paymentMode: 'test',
+    processingFeeRateBasisPoints: DEFAULT_PROCESSING_FEE_RATE_BPS,
+    checkoutReady: false,
+    items: [],
+  };
+}
+
 export function parseMerchPayload(value: unknown, useSameOriginRelay = false): Devcon26MerchPayload | null {
   if (!value || typeof value !== 'object') return null;
 
@@ -54,6 +135,15 @@ export function parseMerchPayload(value: unknown, useSameOriginRelay = false): D
   if (candidate.updatedAt !== null && candidate.updatedAt !== undefined && typeof candidate.updatedAt !== 'string') {
     return null;
   }
+
+  const paymentMode: MerchPaymentMode = candidate.paymentMode === 'live' ? 'live' : 'test';
+  const rawFeeBps = candidate.processingFeeRateBasisPoints;
+  const processingFeeRateBasisPoints = Number.isSafeInteger(rawFeeBps)
+    && (rawFeeBps as number) > 0
+    && (rawFeeBps as number) < 10_000
+    ? (rawFeeBps as number)
+    : DEFAULT_PROCESSING_FEE_RATE_BPS;
+  const checkoutReady = candidate.checkoutReady === true;
 
   const rawItems = Array.isArray(candidate.items) ? candidate.items : [];
   const items: Devcon26MerchItem[] = [];
@@ -79,6 +169,15 @@ export function parseMerchPayload(value: unknown, useSameOriginRelay = false): D
     const imageUrl = useSameOriginRelay && imageVersion
       ? `${MERCH_RELAY_PATH}/${encodeURIComponent(id)}/image?v=${encodeURIComponent(imageVersion)}`
       : rawUrl;
+    const priceMinor = Number.isSafeInteger(item.priceMinor) && (item.priceMinor as number) > 0
+      ? (item.priceMinor as number)
+      : null;
+    const availableForSale = item.availableForSale === true;
+    const availableSizes = Array.isArray(item.availableSizes)
+      ? item.availableSizes
+        .filter((size): size is string => typeof size === 'string' && size.trim().length > 0 && size.trim().length <= 24)
+        .map((size) => size.trim())
+      : (kind === 'shirt' ? [...DEFAULT_SHIRT_SIZES] : []);
 
     items.push({
       id,
@@ -89,17 +188,28 @@ export function parseMerchPayload(value: unknown, useSameOriginRelay = false): D
       detail,
       imageUrl,
       imageVersion,
+      priceMinor,
+      availableForSale,
+      availableSizes,
     });
   }
 
   return {
     visible: candidate.visible,
     updatedAt: typeof candidate.updatedAt === 'string' ? candidate.updatedAt : null,
+    paymentMode,
+    processingFeeRateBasisPoints,
+    checkoutReady,
     items,
   };
 }
 
-export function merchEndpoint(configuredOrigin: string, websiteOrigin: string): string | null {
+function resolveMerchEndpoint(
+  configuredOrigin: string,
+  websiteOrigin: string,
+  upstreamPath: string,
+  relayPath: string,
+): string | null {
   try {
     const origin = new URL(configuredOrigin.trim());
     const local = origin.hostname === 'localhost' || origin.hostname === '127.0.0.1';
@@ -121,13 +231,25 @@ export function merchEndpoint(configuredOrigin: string, websiteOrigin: string): 
     const isProductionWebsite = website.origin === 'https://devcongress.org' || website.origin === 'https://www.devcongress.org';
 
     if (origin.origin === DEFAULT_EMS_API_ORIGIN && (isProductionWebsite || ownedPreview || localWebsite)) {
-      return MERCH_RELAY_PATH;
+      return relayPath;
     }
 
-    return new URL(MERCH_PATH, origin).href;
+    return new URL(upstreamPath, origin).href;
   } catch {
     return null;
   }
+}
+
+export function merchEndpoint(configuredOrigin: string, websiteOrigin: string): string | null {
+  return resolveMerchEndpoint(configuredOrigin, websiteOrigin, MERCH_PATH, MERCH_RELAY_PATH);
+}
+
+export function merchCheckoutInitEndpoint(configuredOrigin: string, websiteOrigin: string): string | null {
+  return resolveMerchEndpoint(configuredOrigin, websiteOrigin, MERCH_CHECKOUT_INIT_PATH, MERCH_CHECKOUT_INIT_RELAY_PATH);
+}
+
+export function merchCheckoutVerifyEndpoint(configuredOrigin: string, websiteOrigin: string): string | null {
+  return resolveMerchEndpoint(configuredOrigin, websiteOrigin, MERCH_CHECKOUT_VERIFY_PATH, MERCH_CHECKOUT_VERIFY_RELAY_PATH);
 }
 
 export function isLocalPreviewMerchOverride(): boolean {
@@ -151,7 +273,7 @@ export async function fetchDevcon26MerchPayload(configuredOrigin: string): Promi
   const endpoint = merchEndpoint(configuredOrigin, window.location.origin);
 
   if (!endpoint) {
-    return { visible: forcePreview, updatedAt: null, items: [] };
+    return emptyMerchPayload(forcePreview);
   }
 
   try {
@@ -163,13 +285,13 @@ export async function fetchDevcon26MerchPayload(configuredOrigin: string): Promi
     });
 
     if (!response.ok) {
-      return { visible: forcePreview, updatedAt: null, items: [] };
+      return emptyMerchPayload(forcePreview);
     }
 
     const parsed = parseMerchPayload(await response.json(), false);
 
     if (!parsed) {
-      return { visible: forcePreview, updatedAt: null, items: [] };
+      return emptyMerchPayload(forcePreview);
     }
 
     return {
@@ -177,6 +299,6 @@ export async function fetchDevcon26MerchPayload(configuredOrigin: string): Promi
       visible: forcePreview || parsed.visible,
     };
   } catch {
-    return { visible: forcePreview, updatedAt: null, items: [] };
+    return emptyMerchPayload(forcePreview);
   }
 }

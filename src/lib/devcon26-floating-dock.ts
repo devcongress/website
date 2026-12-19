@@ -1,15 +1,16 @@
 import {
   DEFAULT_EMS_API_ORIGIN,
   fetchDevcon26MerchPayload,
-  type Devcon26MerchItem,
+  formatMerchCardPrice,
+  type Devcon26MerchPayload,
 } from './devcon26-merch';
 
 const RING_CIRCUMFERENCE = 2 * Math.PI * 15.5;
 
-function applyMerchItems(section: HTMLElement, items: readonly Devcon26MerchItem[]): void {
-  if (!items.length) return;
+function applyMerchItems(section: HTMLElement, payload: Devcon26MerchPayload): void {
+  if (!payload.items.length) return;
 
-  for (const item of items) {
+  for (const item of payload.items) {
     const card = section.querySelector<HTMLElement>(`[data-merch-item="${CSS.escape(item.id)}"]`);
 
     if (!card) continue;
@@ -21,11 +22,36 @@ function applyMerchItems(section: HTMLElement, items: readonly Devcon26MerchItem
     const descEl = card.querySelector<HTMLElement>('[data-merch-description]');
     const materialEl = card.querySelector<HTMLElement>('[data-merch-material]');
     const detailEl = card.querySelector<HTMLElement>('[data-merch-detail]');
+    const priceEl = card.querySelector<HTMLElement>('[data-merch-price]');
+    const buyEl = card.querySelector<HTMLAnchorElement>('[data-merch-buy]');
+    const statusTextEl = card.querySelector<HTMLElement>('[data-merch-status-text]');
 
     if (nameEl && item.name) nameEl.textContent = item.name;
     if (descEl && item.description) descEl.textContent = item.description;
     if (materialEl && item.material) materialEl.textContent = item.material;
     if (detailEl && item.detail) detailEl.textContent = item.detail;
+
+    const hasPrice = typeof item.priceMinor === 'number' && item.priceMinor > 0;
+    const canBuy = Boolean(item.availableForSale && hasPrice && payload.checkoutReady);
+
+    if (priceEl) {
+      if (hasPrice) {
+        priceEl.textContent = formatMerchCardPrice(item.priceMinor!);
+        priceEl.hidden = false;
+      } else {
+        priceEl.textContent = '';
+        priceEl.hidden = true;
+      }
+    }
+
+    if (buyEl) {
+      buyEl.href = `/devcon26/merch/checkout/?item=${encodeURIComponent(item.id)}`;
+      buyEl.hidden = !canBuy;
+    }
+
+    if (statusTextEl) {
+      statusTextEl.textContent = canBuy ? 'Available' : 'In production';
+    }
 
     if (photo && placeholder && stage) {
       if (item.imageUrl) {
@@ -190,7 +216,7 @@ export function initDevcon26MerchAndDock(): void {
   const loadMerch = async () => {
     const payload = await fetchDevcon26MerchPayload(apiOrigin);
 
-    applyMerchItems(merchSection, payload.items);
+    applyMerchItems(merchSection, payload);
     merchEnabled = payload.visible;
     merchSection.hidden = !payload.visible;
     evaluateState();

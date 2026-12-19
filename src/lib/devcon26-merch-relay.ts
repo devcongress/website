@@ -1,5 +1,7 @@
 import {
   DEFAULT_EMS_API_ORIGIN,
+  MERCH_CHECKOUT_INIT_PATH,
+  MERCH_CHECKOUT_VERIFY_PATH,
   MERCH_PATH,
   isValidMerchItemId,
   parseMerchPayload,
@@ -8,6 +10,7 @@ import {
 const IMAGE_CACHE_CONTROL = 'public, max-age=3600, s-maxage=86400, stale-while-revalidate=86400';
 const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/avif'];
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+const MAX_JSON_BODY_BYTES = 64 * 1024;
 const VERSION_PATTERN = /^[A-Za-z0-9_-]{16}$/;
 
 function edgeCache(): Cache | null {
@@ -74,6 +77,9 @@ export async function serveDevcon26Merch(request: Request): Promise<Response> {
           year: 2026,
           visible: parsed.visible,
           updatedAt: parsed.updatedAt,
+          paymentMode: parsed.paymentMode,
+          processingFeeRateBasisPoints: parsed.processingFeeRateBasisPoints,
+          checkoutReady: parsed.checkoutReady,
           items: parsed.items,
         },
         {
@@ -210,4 +216,71 @@ export async function serveDevcon26MerchImage(
       request.method,
     );
   }
+}
+
+async function relayMerchJsonPost(request: Request, upstreamPath: string): Promise<Response> {
+  const noStoreHeaders = {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Cache-Control': 'no-store',
+    'X-Content-Type-Options': 'nosniff',
+  };
+
+  try {
+    const bodyBytes = await request.arrayBuffer();
+
+    if (bodyBytes.byteLength === 0 || bodyBytes.byteLength > MAX_JSON_BODY_BYTES) {
+      return Response.json(
+        { error: 'Invalid merch checkout request payload.' },
+        { status: 400, headers: noStoreHeaders },
+      );
+    }
+
+    const originHeader = request.headers.get('Origin') ?? new URL(request.url).origin;
+    const upstreamHeaders: Record<string, string> = {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+    };
+
+    if (originHeader) {
+      upstreamHeaders.Origin = originHeader;
+    }
+
+    const upstream = await fetch(new URL(upstreamPath, DEFAULT_EMS_API_ORIGIN), {
+      method: 'POST',
+      headers: upstreamHeaders,
+      body: bodyBytes,
+      cache: 'no-store',
+      redirect: 'manual',
+      signal: AbortSignal.timeout(15_000),
+    });
+
+    const contentType = (upstream.headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase();
+
+    if (contentType !== 'application/json') {
+      return Response.json(
+        { error: 'Merch checkout service is temporarily unavailable.' },
+        { status: 503, headers: noStoreHeaders },
+      );
+    }
+
+    const text = await upstream.text();
+
+    return new Response(text, {
+      status: upstream.status,
+      headers: noStoreHeaders,
+    });
+  } catch {
+    return Response.json(
+      { error: 'Merch checkout service is temporarily unavailable.' },
+      { status: 503, headers: noStoreHeaders },
+    );
+  }
+}
+
+export function serveDevcon26MerchCheckoutInitialize(request: Request): Promise<Response> {
+  return relayMerchJsonPost(request, MERCH_CHECKOUT_INIT_PATH);
+}
+
+export function serveDevcon26MerchCheckoutVerify(request: Request): Promise<Response> {
+  return relayMerchJsonPost(request, MERCH_CHECKOUT_VERIFY_PATH);
 }

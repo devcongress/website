@@ -58,6 +58,9 @@ export function initDevcon26MerchAndDock(): void {
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   let merchEnabled = false;
   let heroInView = true;
+  let showMerchState = false;
+  let showTopState = false;
+  let ready = false;
   let scrollFrame = 0;
 
   const updateProgress = () => {
@@ -69,28 +72,76 @@ export function initDevcon26MerchAndDock(): void {
   };
 
   const evaluateState = () => {
-    const pastHero = !heroInView || (heroSection ? heroSection.getBoundingClientRect().bottom <= 64 : window.scrollY > 420);
-    const showMerch = merchEnabled
-      && !merchSection.hidden
-      && merchSection.getBoundingClientRect().top > window.innerHeight * 0.72;
-    const showTop = pastHero;
-    const dockVisible = showMerch || showTop;
+    const viewportHeight = window.innerHeight || document.documentElement.clientHeight || 800;
 
-    dock.dataset.visible = dockVisible ? 'true' : 'false';
-    dock.dataset.showMerch = showMerch ? 'true' : 'false';
-    dock.dataset.showTop = showTop ? 'true' : 'false';
+    let nextShowTop: boolean;
+
+    if (heroSection) {
+      const heroBottom = heroSection.getBoundingClientRect().bottom;
+
+      // Hysteresis deadband (56px vs 112px) prevents jitter on mobile toolbar resize or boundary rests.
+      nextShowTop = showTopState
+        ? (!heroInView || heroBottom < 112)
+        : (!heroInView || heroBottom <= 56);
+    } else {
+      nextShowTop = showTopState ? window.scrollY > 360 : window.scrollY > 420;
+    }
+
+    let nextShowMerch = false;
+
+    if (merchEnabled && !merchSection.hidden) {
+      const merchTop = merchSection.getBoundingClientRect().top;
+
+      // Hysteresis deadband (66% vs 78% of viewport height) keeps the Merch <-> Top morph smooth.
+      nextShowMerch = showMerchState
+        ? merchTop > viewportHeight * 0.66
+        : merchTop > viewportHeight * 0.78;
+    }
+
+    showTopState = nextShowTop;
+    showMerchState = nextShowMerch;
+
+    const dockVisible = nextShowMerch || nextShowTop;
+    const visibleStr = dockVisible ? 'true' : 'false';
+    const merchStr = nextShowMerch ? 'true' : 'false';
+    const topStr = nextShowTop ? 'true' : 'false';
+
+    if (dock.dataset.visible !== visibleStr) dock.dataset.visible = visibleStr;
+    if (dock.dataset.showMerch !== merchStr) dock.dataset.showMerch = merchStr;
+    if (dock.dataset.showTop !== topStr) dock.dataset.showTop = topStr;
 
     if (dockVisible) {
       dock.removeAttribute('aria-hidden');
-      topButton.tabIndex = showTop ? 0 : -1;
-      merchButton.tabIndex = showMerch ? 0 : -1;
     } else {
       dock.setAttribute('aria-hidden', 'true');
-      topButton.tabIndex = -1;
-      merchButton.tabIndex = -1;
+    }
+
+    merchButton.tabIndex = nextShowMerch ? 0 : -1;
+    topButton.tabIndex = nextShowTop ? 0 : -1;
+
+    if (nextShowMerch) {
+      merchButton.removeAttribute('aria-hidden');
+    } else {
+      merchButton.setAttribute('aria-hidden', 'true');
+    }
+
+    if (nextShowTop) {
+      topButton.removeAttribute('aria-hidden');
+    } else {
+      topButton.setAttribute('aria-hidden', 'true');
     }
 
     updateProgress();
+  };
+
+  const enableTransitions = () => {
+    if (ready) return;
+    ready = true;
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => {
+        dock.dataset.ready = 'true';
+      });
+    });
   };
 
   const scheduleEvaluate = () => {
@@ -134,6 +185,7 @@ export function initDevcon26MerchAndDock(): void {
   });
 
   evaluateState();
+  enableTransitions();
 
   const loadMerch = async () => {
     const payload = await fetchDevcon26MerchPayload(apiOrigin);

@@ -3,6 +3,8 @@ import { getCollection } from 'astro:content';
 import Base from '../../layouts/Base.astro';
 import Devcon26HomeLink from '../../components/Devcon26HomeLink.astro';
 import AttendanceCounter from '../../components/AttendanceCounter.astro';
+import Devcon26FloatingDock from '../../components/Devcon26FloatingDock.astro';
+import Devcon26MerchSection from '../../components/Devcon26MerchSection.astro';
 import Devcon26SpeakersSection from '../../components/Devcon26SpeakersSection.astro';
 import {
   DEFAULT_EMS_API_ORIGIN,
@@ -522,6 +524,8 @@ function packageEnquiryLink(sponsorship: (typeof sponsorshipPackages)[number]) {
         </div>
       </section>
 
+      <Devcon26MerchSection apiOrigin={sponsorsApiOrigin} />
+
       <section id="faqs" class="faq-section page-shell" aria-labelledby="faq-title">
         <div class="faq-intro">
           <h2 id="faq-title">Before you<br /><em>show up.</em></h2>
@@ -559,6 +563,7 @@ function packageEnquiryLink(sponsorship: (typeof sponsorshipPackages)[number]) {
         </section>
       )}
     </main>
+    <Devcon26FloatingDock />
   </div>
 </Base>
 
@@ -620,6 +625,7 @@ function packageEnquiryLink(sponsorship: (typeof sponsorshipPackages)[number]) {
 </script>
 
 <script>
+  import { initDevcon26MerchAndDock } from '../../lib/devcon26-floating-dock';
   import { initDevcon26HeroSlideshow } from '../../lib/devcon26-hero-slideshow';
   import { initializeDevcon26Programme } from '../../lib/devcon26-programme';
   import { initDevcon26ScrollReveals } from '../../lib/devcon26-scroll-reveals';
@@ -866,6 +872,7 @@ function packageEnquiryLink(sponsorship: (typeof sponsorshipPackages)[number]) {
   }
 
   initDevcon26SponsorsSection(document.querySelector<HTMLElement>('[data-partner-chapters]'));
+  initDevcon26MerchAndDock();
   if (slideshow) initDevcon26HeroSlideshow(slideshow);
   if (revealPage) initDevcon26ScrollReveals(revealPage);
 </script>
@@ -1369,7 +1376,7 @@ function packageEnquiryLink(sponsorship: (typeof sponsorshipPackages)[number]) {
     position: relative;
     margin-top: 36px;
     padding-top: 22px;
-    border-top: 1.5px solid var(--dc-ink);
+    border-top: 1px solid var(--dc-rule);
   }
 
   .programme-list :global(li[data-first-part='true']) {
@@ -1440,14 +1447,17 @@ function packageEnquiryLink(sponsorship: (typeof sponsorshipPackages)[number]) {
 
   :global(.programme-slot-sessions[data-parallel='2']) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 48px;
   }
 
   :global(.programme-slot-sessions[data-parallel='3']) {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+    column-gap: 48px;
   }
 
   .programme-list[data-filtered='true'] :global(.programme-slot-sessions[data-parallel]) {
     grid-template-columns: minmax(0, 1fr);
+    column-gap: 0;
   }
 
   :global(.programme-session) {
@@ -1467,20 +1477,23 @@ function packageEnquiryLink(sponsorship: (typeof sponsorshipPackages)[number]) {
   }
 
   :global(.programme-slot-sessions[data-parallel]) :global(.programme-session) {
+    position: relative;
     display: flex;
     flex-direction: column;
     height: 100%;
-    padding-inline: 24px;
-    border-left: 1px solid var(--dc-rule);
-  }
-
-  :global(.programme-slot-sessions[data-parallel]) :global(.programme-session:first-child) {
-    padding-left: 0;
+    padding-inline: 0;
     border-left: 0;
   }
 
-  :global(.programme-slot-sessions[data-parallel]) :global(.programme-session:last-child) {
-    padding-right: 0;
+  :global(.programme-slot-sessions[data-parallel]) :global(.programme-session + .programme-session::before) {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: -24px;
+    width: 1px;
+    background: var(--dc-rule);
+    pointer-events: none;
   }
 
   .programme-list[data-filtered='true'] :global(.programme-slot-sessions[data-parallel]) :global(.programme-session) {
@@ -1488,6 +1501,10 @@ function packageEnquiryLink(sponsorship: (typeof sponsorshipPackages)[number]) {
     height: auto;
     padding-inline: 0;
     border-left: 0;
+  }
+
+  .programme-list[data-filtered='true'] :global(.programme-slot-sessions[data-parallel]) :global(.programme-session + .programme-session::before) {
+    content: none;
   }
 
   :global(.programme-session[hidden]) {
@@ -1582,6 +1599,39 @@ function packageEnquiryLink(sponsorship: (typeof sponsorshipPackages)[number]) {
     font-size: 12px;
     font-weight: 600;
     letter-spacing: 0.04em;
+  }
+
+  :global(.programme-slot-sessions:not([data-parallel]) .programme-session[data-type='sponsor_spotlight'][data-has-sponsors='true']),
+  .programme-list[data-filtered='true'] :global(.programme-session[data-type='sponsor_spotlight'][data-has-sponsors='true']) {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  :global(.programme-row-sponsors--spotlight) {
+    flex-wrap: nowrap;
+    gap: 10px 12px;
+  }
+
+  :global(.programme-row-sponsors--spotlight .programme-sponsors-label) {
+    color: var(--dc-ink);
+    font-size: 14px;
+    font-weight: 700;
+    font-style: italic;
+    letter-spacing: 0;
+    white-space: nowrap;
+  }
+
+  :global(.programme-row-sponsors--spotlight .programme-sponsor-link) {
+    min-width: 136px;
+    height: 50px;
+    padding: 6px 14px;
+    border-radius: 8px;
+    background: var(--dc-paper-light);
+    border: 1px solid rgb(0 0 0 / 0.12);
+  }
+
+  :global(.programme-row-sponsors--spotlight .programme-sponsor-link img) {
+    max-width: 148px;
+    height: 36px;
   }
 
   :global(.programme-sponsor-link) {
@@ -3286,10 +3336,14 @@ function packageEnquiryLink(sponsorship: (typeof sponsorshipPackages)[number]) {
       border-left: 1.5px solid var(--dc-rule);
     }
 
+    :global(.programme-slot-sessions[data-parallel]) :global(.programme-session + .programme-session::before) {
+      content: none;
+    }
+
     .programme-list :global(li[data-part-start]) {
       margin-top: 24px;
       padding-top: 18px;
-      border-top: 1.5px solid var(--dc-ink);
+      border-top: 1px solid var(--dc-rule);
     }
 
     .programme-list :global(li[data-first-part='true']) {

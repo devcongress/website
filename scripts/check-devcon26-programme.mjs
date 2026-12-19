@@ -305,7 +305,7 @@ assert.equal(openingSession.children[1].children[0].children[0].children[0].src,
 assert.equal(openingSession.children[1].children[0].children[1].children[0].tag, 'a');
 assert.equal(openingSession.children[1].children[0].children[1].children[0].href, 'https://www.linkedin.com/in/angelaasante/');
 assert.equal(openingSession.children[1].children[0].children[1].children[0].textContent, 'Angela Akua Asante');
-assert.equal(openingSession.children[1].children[0].children[1].children[1].textContent, 'Moderator');
+assert.equal(openingSession.children[1].children[0].children[1].children[1].textContent, 'Emcee');
 assert.equal(keynoteSession.attributes['data-keynote'], 'true');
 assert.equal(keynoteSession.children[1].children[0].children[0].children[0].src, '/images/speakers/dr-elsie-kauffman.jpg');
 assert.equal(keynoteSession.children[1].children[0].children[1].tag, 'a');
@@ -438,7 +438,7 @@ const panelPanelistWrap = panelSpeakersEl.children[1].children[1];
 assert.equal(modNameEl.children[0].tag, 'a');
 assert.equal(modNameEl.children[0].href, 'https://www.linkedin.com/in/angelaasante/');
 assert.equal(modNameEl.children[0].textContent, 'Angela Akua Asante');
-assert.equal(modNameEl.children[1].textContent, 'Moderator');
+assert.equal(modNameEl.children[1].textContent, 'Emcee');
 assert.equal(keynoteNameEl.tag, 'a');
 assert.equal(keynoteNameEl.href, 'https://www.linkedin.com/in/elsie-effah-kaufmann/');
 assert.equal(edemNameEl.tag, 'a');

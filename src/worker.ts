@@ -2,6 +2,8 @@
 
 import { ATTENDANCE_RELAY_PATH } from './lib/devcon26-attendance-counter';
 import { serveAttendanceCounter } from './lib/devcon26-attendance-relay';
+import { MERCH_RELAY_PATH } from './lib/devcon26-merch';
+import { serveDevcon26Merch } from './lib/devcon26-merch-relay';
 import { SPEAKERS_RELAY_PATH } from './lib/devcon26-speakers';
 import {
   serveDevcon26ProgrammeSpeakerPhoto,
@@ -65,6 +67,11 @@ export default {
     if (url.pathname === ATTENDANCE_RELAY_PATH) {
       if (request.method !== 'GET') return methodNotAllowed();
       return serveAttendanceCounter();
+    }
+
+    if (url.pathname === MERCH_RELAY_PATH) {
+      if (!isReadableMethod(request.method)) return methodNotAllowed();
+      return serveDevcon26Merch(request);
     }
 
     if (url.pathname === SPEAKERS_RELAY_PATH) {

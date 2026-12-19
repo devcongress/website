@@ -1,0 +1,1062 @@
+---
+import Base from '../../layouts/Base.astro';
+import Devcon26HomeLink from '../../components/Devcon26HomeLink.astro';
+import { DEFAULT_EMS_API_ORIGIN } from '../../lib/devcon26-resources';
+
+const apiOrigin = import.meta.env.PUBLIC_DEVCON26_API_ORIGIN?.trim() || DEFAULT_EMS_API_ORIGIN;
+---
+
+<Base
+  title="DevCon26 Resources | DevCongress"
+  description="Live conference resources for DevCon26 — shared Google Docs, Google Sheets, slide decks, Drive folders, forms, and session links."
+>
+  <main
+    class="resources-page page-shell"
+    data-resources-page
+    data-api-origin={apiOrigin}
+  >
+    <header class="resources-header">
+      <div class="resources-nav-row">
+        <Devcon26HomeLink />
+        <a class="devcon-back-link" href="/devcon26/">
+          <span aria-hidden="true">←</span> DevCon26 overview
+        </a>
+      </div>
+
+      <div class="resources-hero-card">
+        <div class="resources-hero-tab">
+          <span class="live-dot" aria-hidden="true"></span>
+          <span>Live Resource Desk · DevCon26</span>
+        </div>
+
+        <div class="resources-hero-body">
+          <div class="resources-hero-copy">
+            <h1 class="heading-display">DevCon26 <em>Resources</em></h1>
+            <p class="resources-lead">
+              Every shared doc, spreadsheet, slide deck, Drive folder, and session link published by the conference team — updated live as the day unfolds.
+            </p>
+          </div>
+
+          <div class="resources-meta-panel">
+            <div class="resources-meta-stat">
+              <span class="resources-meta-label">Published</span>
+              <strong class="resources-meta-value" data-resources-total>—</strong>
+            </div>
+            <div class="resources-meta-stat">
+              <span class="resources-meta-label">Last updated</span>
+              <strong class="resources-meta-value" data-resources-updated>Checking…</strong>
+            </div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <div class="resources-toolbar" data-resources-toolbar hidden>
+      <span class="toolbar-label" id="resource-category-label">Filter by category</span>
+      <div
+        class="category-pills"
+        data-category-pills
+        role="group"
+        aria-labelledby="resource-category-label"
+      ></div>
+    </div>
+
+    <div class="resources-status-region" aria-live="polite">
+      <p class="sr-only" data-copy-announcement></p>
+    </div>
+
+    <section class="resources-skeleton" data-resources-skeleton aria-label="Loading conference resources">
+      <div class="resources-grid">
+        {[1, 2, 3, 4].map(() => (
+          <div class="skeleton-card" aria-hidden="true">
+            <div class="skeleton-top">
+              <span class="skeleton-pill"></span>
+              <span class="skeleton-tag"></span>
+            </div>
+            <span class="skeleton-title"></span>
+            <span class="skeleton-title short"></span>
+            <span class="skeleton-desc"></span>
+            <span class="skeleton-desc short"></span>
+            <div class="skeleton-actions">
+              <span class="skeleton-btn"></span>
+              <span class="skeleton-btn primary"></span>
+            </div>
+          </div>
+        ))}
+      </div>
+    </section>
+
+    <section class="resources-empty" data-resources-empty hidden aria-labelledby="resources-empty-title">
+      <div class="empty-card">
+        <div class="empty-icon" aria-hidden="true">
+          <svg viewBox="0 0 48 48" fill="none">
+            <rect x="6" y="11" width="36" height="28" rx="5" fill="#F7E4AD" stroke="#111111" stroke-width="2.2" />
+            <path d="M6 16a5 5 0 0 1 5-5h7.5l3 3.5H37a5 5 0 0 1 5 5V34a5 5 0 0 1-5 5H11a5 5 0 0 1-5-5V16Z" fill="#FFFDF7" stroke="#111111" stroke-width="2.2" />
+            <rect x="14" y="22" width="20" height="3" rx="1.5" fill="#E8117F" />
+            <rect x="14" y="28" width="13" height="3" rx="1.5" fill="#111111" opacity="0.28" />
+          </svg>
+        </div>
+        <h2 id="resources-empty-title" data-empty-title>No resources published yet</h2>
+        <p data-empty-copy>
+          Conference docs, slides, and shared folders will appear here as soon as the DevCon26 team publishes them.
+        </p>
+        <div class="empty-actions">
+          <button type="button" class="btn btn-yellow" data-resources-retry hidden>Refresh resources</button>
+          <a class="btn btn-outline" href="/devcon26/#programme">View DevCon26 programme →</a>
+        </div>
+      </div>
+    </section>
+
+    <div class="resources-sections" data-resources-content hidden>
+      <section class="resources-group" data-featured-group hidden aria-labelledby="featured-resources-heading">
+        <div class="group-heading-row">
+          <h2 id="featured-resources-heading" class="group-heading">
+            <span class="group-pin" aria-hidden="true">★</span> Featured resources
+          </h2>
+          <span class="group-count" data-featured-count></span>
+        </div>
+        <ul class="resources-grid" data-featured-grid></ul>
+      </section>
+
+      <section class="resources-group" data-standard-group hidden aria-labelledby="all-resources-heading">
+        <div class="group-heading-row">
+          <h2 id="all-resources-heading" class="group-heading" data-standard-heading>All resources</h2>
+          <span class="group-count" data-standard-count></span>
+        </div>
+        <ul class="resources-grid" data-standard-grid></ul>
+      </section>
+    </div>
+
+    <noscript>
+      <div class="empty-card">
+        <h2>Enable JavaScript to view live resources</h2>
+        <p>DevCon26 conference resources load live from our event management system.</p>
+      </div>
+    </noscript>
+  </main>
+</Base>
+
+<script>
+  import {
+    DEFAULT_EMS_API_ORIGIN,
+    createResourceKindIcon,
+    fetchDevcon26Resources,
+    getResourceKindMeta,
+    resourceDisplayHost,
+    safeResourceUrl,
+    sortDevcon26Resources,
+    type Devcon26Resource,
+  } from '../../lib/devcon26-resources';
+
+  function formatUpdatedLabel(iso: string | null): string {
+    if (!iso) return 'Live';
+    const parsed = new Date(iso);
+    if (Number.isNaN(parsed.getTime())) return 'Live';
+
+    try {
+      return new Intl.DateTimeFormat('en-GB', {
+        day: 'numeric',
+        month: 'short',
+        hour: '2-digit',
+        minute: '2-digit',
+      }).format(parsed);
+    } catch {
+      return 'Live';
+    }
+  }
+
+  function initResourcesPage() {
+    const root = document.querySelector<HTMLElement>('[data-resources-page]');
+    if (!root) return;
+
+    const apiOrigin = root.dataset.apiOrigin || DEFAULT_EMS_API_ORIGIN;
+    const scopeAttr = root.getAttributeNames().find((attr) => attr.startsWith('data-astro-cid-'));
+
+    const totalEl = root.querySelector<HTMLElement>('[data-resources-total]');
+    const updatedEl = root.querySelector<HTMLElement>('[data-resources-updated]');
+    const toolbarEl = root.querySelector<HTMLElement>('[data-resources-toolbar]');
+    const pillsEl = root.querySelector<HTMLElement>('[data-category-pills]');
+    const skeletonEl = root.querySelector<HTMLElement>('[data-resources-skeleton]');
+    const emptyEl = root.querySelector<HTMLElement>('[data-resources-empty]');
+    const emptyTitleEl = root.querySelector<HTMLElement>('[data-empty-title]');
+    const emptyCopyEl = root.querySelector<HTMLElement>('[data-empty-copy]');
+    const retryBtn = root.querySelector<HTMLButtonElement>('[data-resources-retry]');
+    const contentEl = root.querySelector<HTMLElement>('[data-resources-content]');
+    const featuredGroup = root.querySelector<HTMLElement>('[data-featured-group]');
+    const featuredGrid = root.querySelector<HTMLElement>('[data-featured-grid]');
+    const featuredCount = root.querySelector<HTMLElement>('[data-featured-count]');
+    const standardGroup = root.querySelector<HTMLElement>('[data-standard-group]');
+    const standardHeading = root.querySelector<HTMLElement>('[data-standard-heading]');
+    const standardGrid = root.querySelector<HTMLElement>('[data-standard-grid]');
+    const standardCount = root.querySelector<HTMLElement>('[data-standard-count]');
+    const announcementEl = root.querySelector<HTMLElement>('[data-copy-announcement]');
+
+    if (
+      !skeletonEl || !emptyEl || !contentEl ||
+      !featuredGroup || !featuredGrid ||
+      !standardGroup || !standardGrid
+    ) {
+      return;
+    }
+
+    const createScoped = <K extends keyof HTMLElementTagNameMap>(tag: K): HTMLElementTagNameMap[K] => {
+      const el = document.createElement(tag);
+      if (scopeAttr) el.setAttribute(scopeAttr, '');
+      return el;
+    };
+
+    const applyScope = (el: Element) => {
+      if (scopeAttr) el.setAttribute(scopeAttr, '');
+      for (const child of el.children) applyScope(child);
+    };
+
+    let allResources: Devcon26Resource[] = [];
+    let selectedCategory: string | null = null;
+
+    const copyLink = async (url: string, title: string, button: HTMLButtonElement, labelEl: HTMLElement) => {
+      let copied = false;
+
+      try {
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          await navigator.clipboard.writeText(url);
+          copied = true;
+        }
+      } catch {
+        copied = false;
+      }
+
+      if (!copied) {
+        try {
+          const input = document.createElement('input');
+          input.value = url;
+          input.setAttribute('readonly', '');
+          input.style.position = 'fixed';
+          input.style.opacity = '0';
+          document.body.append(input);
+          input.select();
+          copied = document.execCommand('copy');
+          input.remove();
+        } catch {
+          copied = false;
+        }
+      }
+
+      const previousTimer = Number(button.dataset.copyTimer || '0');
+      if (previousTimer) window.clearTimeout(previousTimer);
+
+      if (copied) {
+        button.dataset.copied = 'true';
+        labelEl.textContent = 'Copied!';
+        if (announcementEl) announcementEl.textContent = `Copied link for ${title}`;
+      } else {
+        labelEl.textContent = 'Copy failed';
+        if (announcementEl) announcementEl.textContent = `Could not copy link for ${title}`;
+      }
+
+      const timer = window.setTimeout(() => {
+        delete button.dataset.copied;
+        labelEl.textContent = 'Copy link';
+      }, 2000);
+
+      button.dataset.copyTimer = String(timer);
+    };
+
+    const buildResourceCard = (resource: Devcon26Resource): HTMLLIElement | null => {
+      const safeUrl = safeResourceUrl(resource.url);
+      if (!safeUrl) return null;
+
+      const meta = getResourceKindMeta(resource.kind);
+      const li = createScoped('li');
+      li.className = resource.featured ? 'resource-card is-featured' : 'resource-card';
+
+      const top = createScoped('div');
+      top.className = 'resource-card-top';
+
+      const kindBadge = createScoped('span');
+      kindBadge.className = 'resource-kind-badge';
+      kindBadge.style.backgroundColor = meta.bgColor;
+      kindBadge.style.color = meta.textColor;
+
+      const icon = createResourceKindIcon(resource.kind);
+      icon.classList.add('resource-kind-icon');
+      applyScope(icon);
+
+      const kindLabel = createScoped('span');
+      kindLabel.textContent = meta.label;
+      kindBadge.append(icon, kindLabel);
+
+      const tagsWrap = createScoped('div');
+      tagsWrap.className = 'resource-card-tags';
+
+      if (resource.category) {
+        const categoryTag = createScoped('span');
+        categoryTag.className = 'resource-category-tag';
+        categoryTag.textContent = resource.category;
+        tagsWrap.append(categoryTag);
+      }
+
+      if (resource.featured) {
+        const featuredBadge = createScoped('span');
+        featuredBadge.className = 'resource-featured-badge';
+        featuredBadge.textContent = 'Featured';
+        tagsWrap.append(featuredBadge);
+      }
+
+      top.append(kindBadge, tagsWrap);
+
+      const title = createScoped('h3');
+      title.className = 'resource-card-title';
+      title.textContent = resource.title;
+
+      li.append(top, title);
+
+      if (resource.description) {
+        const desc = createScoped('p');
+        desc.className = 'resource-card-desc';
+        desc.textContent = resource.description;
+        li.append(desc);
+      }
+
+      const footer = createScoped('div');
+      footer.className = 'resource-card-footer';
+
+      const host = createScoped('span');
+      host.className = 'resource-card-host';
+      host.textContent = resourceDisplayHost(safeUrl);
+
+      const actions = createScoped('div');
+      actions.className = 'resource-card-actions';
+
+      const copyBtn = createScoped('button');
+      copyBtn.type = 'button';
+      copyBtn.className = 'resource-copy-btn';
+      copyBtn.setAttribute('aria-label', `Copy link for ${resource.title}`);
+
+      const copyLabel = createScoped('span');
+      copyLabel.textContent = 'Copy link';
+      copyBtn.append(copyLabel);
+      copyBtn.addEventListener('click', () => {
+        void copyLink(safeUrl, resource.title, copyBtn, copyLabel);
+      });
+
+      const openLink = createScoped('a');
+      openLink.className = 'resource-open-btn';
+      openLink.href = safeUrl;
+      openLink.target = '_blank';
+      openLink.rel = 'noopener noreferrer';
+      openLink.textContent = 'Open ';
+      const arrow = createScoped('span');
+      arrow.setAttribute('aria-hidden', 'true');
+      arrow.textContent = '↗';
+      const srOnly = createScoped('span');
+      srOnly.className = 'sr-only';
+      srOnly.textContent = ` ${resource.title} (opens in a new tab)`;
+      openLink.append(arrow, srOnly);
+
+      actions.append(copyBtn, openLink);
+      footer.append(host, actions);
+      li.append(footer);
+
+      return li;
+    };
+
+    const renderCategoryFilters = (categories: string[]) => {
+      if (!toolbarEl || !pillsEl) return;
+
+      if (categories.length === 0) {
+        toolbarEl.hidden = true;
+        pillsEl.replaceChildren();
+        return;
+      }
+
+      const buttons: HTMLButtonElement[] = [];
+
+      const createPill = (label: string, value: string | null) => {
+        const btn = createScoped('button');
+        btn.type = 'button';
+        btn.className = selectedCategory === value ? 'category-pill is-active' : 'category-pill';
+        btn.setAttribute('aria-pressed', String(selectedCategory === value));
+        btn.textContent = label;
+        btn.addEventListener('click', () => {
+          selectedCategory = value;
+          renderCategoryFilters(categories);
+          renderResources();
+        });
+        return btn;
+      };
+
+      buttons.push(createPill('All', null));
+      for (const category of categories) {
+        buttons.push(createPill(category, category));
+      }
+
+      pillsEl.replaceChildren(...buttons);
+      toolbarEl.hidden = false;
+    };
+
+    const renderResources = () => {
+      const filtered = selectedCategory
+        ? allResources.filter((item) => item.category === selectedCategory)
+        : allResources;
+
+      const featured = filtered.filter((item) => item.featured);
+      const standard = filtered.filter((item) => !item.featured);
+
+      const featuredNodes = featured
+        .map(buildResourceCard)
+        .filter((node): node is HTMLLIElement => Boolean(node));
+      const standardNodes = standard
+        .map(buildResourceCard)
+        .filter((node): node is HTMLLIElement => Boolean(node));
+
+      featuredGrid.replaceChildren(...featuredNodes);
+      featuredGroup.hidden = featuredNodes.length === 0;
+      if (featuredCount) featuredCount.textContent = String(featuredNodes.length);
+
+      standardGrid.replaceChildren(...standardNodes);
+      standardGroup.hidden = standardNodes.length === 0;
+      if (standardHeading) {
+        standardHeading.textContent = featuredNodes.length > 0 ? 'More resources' : 'All resources';
+      }
+      if (standardCount) standardCount.textContent = String(standardNodes.length);
+
+      const hasAny = featuredNodes.length > 0 || standardNodes.length > 0;
+      contentEl.hidden = !hasAny;
+      emptyEl.hidden = hasAny;
+    };
+
+    const loadResources = async () => {
+      skeletonEl.hidden = false;
+      emptyEl.hidden = true;
+      contentEl.hidden = true;
+
+      const payload = await fetchDevcon26Resources(apiOrigin);
+      skeletonEl.hidden = true;
+
+      if (!payload) {
+        if (totalEl) totalEl.textContent = '0';
+        if (updatedEl) updatedEl.textContent = 'Unavailable';
+        if (emptyTitleEl) emptyTitleEl.textContent = 'Could not load resources right now';
+        if (emptyCopyEl) {
+          emptyCopyEl.textContent = 'Please check your connection and try refreshing to pull the latest conference links.';
+        }
+        if (retryBtn) retryBtn.hidden = false;
+        emptyEl.hidden = false;
+        return;
+      }
+
+      if (retryBtn) retryBtn.hidden = true;
+      allResources = sortDevcon26Resources(payload.resources);
+
+      if (totalEl) {
+        const count = allResources.length;
+        totalEl.textContent = `${count} ${count === 1 ? 'link' : 'links'}`;
+      }
+      if (updatedEl) {
+        updatedEl.textContent = formatUpdatedLabel(payload.updatedAt);
+      }
+
+      if (allResources.length === 0) {
+        if (toolbarEl) toolbarEl.hidden = true;
+        if (emptyTitleEl) emptyTitleEl.textContent = 'No resources published yet';
+        if (emptyCopyEl) {
+          emptyCopyEl.textContent = 'Conference docs, slides, and shared folders will appear here as soon as the organizers publish them.';
+        }
+        emptyEl.hidden = false;
+        return;
+      }
+
+      const categories = Array.from(
+        new Set(
+          allResources
+            .map((resource) => resource.category)
+            .filter((category): category is string => Boolean(category)),
+        ),
+      ).sort((a, b) => a.localeCompare(b, 'en', { sensitivity: 'base' }));
+
+      if (selectedCategory && !categories.includes(selectedCategory)) {
+        selectedCategory = null;
+      }
+
+      renderCategoryFilters(categories);
+      renderResources();
+    };
+
+    retryBtn?.addEventListener('click', () => {
+      void loadResources();
+    });
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', () => { void loadResources(); }, { once: true });
+    } else {
+      void loadResources();
+    }
+  }
+
+  initResourcesPage();
+</script>
+
+<style>
+  .page-shell {
+    width: min(100% - 64px, 1200px);
+    margin-inline: auto;
+  }
+
+  .resources-page {
+    padding-block: 32px 92px;
+  }
+
+  .resources-nav-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px 24px;
+    margin-bottom: 20px;
+  }
+
+  .devcon-back-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 44px;
+    padding: 8px 14px;
+    border: 2px solid var(--black);
+    border-radius: var(--r-full);
+    background: var(--bg-white);
+    color: var(--black);
+    font-size: var(--text-sm);
+    font-weight: 600;
+    transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .devcon-back-link:focus-visible,
+  .category-pill:focus-visible,
+  .resource-copy-btn:focus-visible,
+  .resource-open-btn:focus-visible {
+    outline: 3px solid var(--pink);
+    outline-offset: 3px;
+  }
+
+  .resources-hero-card {
+    position: relative;
+  }
+
+  .resources-hero-tab {
+    position: relative;
+    z-index: 2;
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: -2px;
+    padding: 9px 18px 10px;
+    border: 2px solid var(--black);
+    border-bottom: 0;
+    border-radius: 12px 12px 0 0;
+    background: #f7e4ad;
+    color: var(--black);
+    font-size: var(--text-xs);
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .live-dot {
+    width: 8px;
+    height: 8px;
+    flex-shrink: 0;
+    border-radius: 50%;
+    background: var(--pink);
+    animation: resource-page-pulse 2.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  }
+
+  @keyframes resource-page-pulse {
+    0%, 100% {
+      opacity: 1;
+      transform: scale(1);
+    }
+    50% {
+      opacity: 0.45;
+      transform: scale(0.82);
+    }
+  }
+
+  .resources-hero-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1.3fr) auto;
+    align-items: end;
+    gap: 24px 36px;
+    padding: clamp(24px, 4vw, 38px);
+    border: 2px solid var(--black);
+    border-radius: 0 var(--r-lg) var(--r-lg) var(--r-lg);
+    background: #fffdf7;
+    box-shadow: var(--shadow-solid-lg);
+  }
+
+  .resources-hero-copy h1 {
+    font-size: clamp(36px, 4.6vw, 56px);
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    line-height: 1.06;
+  }
+
+  .resources-hero-copy h1 em {
+    color: var(--pink);
+    font-style: normal;
+  }
+
+  .resources-lead {
+    max-width: 56ch;
+    margin-top: 14px;
+    color: var(--text-mid);
+    font-size: var(--text-base);
+    line-height: 1.6;
+  }
+
+  .resources-meta-panel {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(118px, auto));
+    gap: 12px;
+  }
+
+  .resources-meta-stat {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 12px 16px;
+    border: 2px solid var(--black);
+    border-radius: var(--r-md);
+    background: var(--yellow-bg);
+    box-shadow: var(--shadow-solid-sm);
+  }
+
+  .resources-meta-label {
+    color: var(--text-muted);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .resources-meta-value {
+    color: var(--black);
+    font-family: var(--font-display);
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 1.2;
+  }
+
+  .resources-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px 16px;
+    margin-top: 28px;
+    padding: 14px 18px;
+    border: 2px solid var(--black);
+    border-radius: var(--r-md);
+    background: var(--bg-white);
+  }
+
+  .resources-toolbar[hidden],
+  .resources-skeleton[hidden],
+  .resources-empty[hidden],
+  .resources-sections[hidden],
+  .resources-group[hidden],
+  [data-resources-retry][hidden] {
+    display: none;
+  }
+
+  .toolbar-label {
+    color: var(--text-mid);
+    font-size: var(--text-xs);
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .category-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .category-pill {
+    min-height: 38px;
+    padding: 7px 14px;
+    border: 2px solid var(--black);
+    border-radius: var(--r-full);
+    background: var(--bg);
+    color: var(--black);
+    font-size: var(--text-sm);
+    font-weight: 600;
+    line-height: 1.2;
+    transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .category-pill.is-active {
+    background: var(--yellow);
+    font-weight: 700;
+    box-shadow: var(--shadow-solid-sm);
+  }
+
+  .resources-skeleton,
+  .resources-empty,
+  .resources-sections {
+    margin-top: 32px;
+  }
+
+  .resources-sections {
+    display: flex;
+    flex-direction: column;
+    gap: 42px;
+  }
+
+  .group-heading-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 18px;
+    padding-bottom: 10px;
+    border-bottom: 2px solid var(--black);
+  }
+
+  .group-heading {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--font-display);
+    font-size: clamp(22px, 2.4vw, 28px);
+    font-weight: 600;
+  }
+
+  .group-pin {
+    color: var(--pink);
+  }
+
+  .group-count {
+    padding: 3px 10px;
+    border: 2px solid var(--black);
+    border-radius: var(--r-full);
+    background: var(--bg-white);
+    font-size: var(--text-xs);
+    font-weight: 700;
+  }
+
+  .resources-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+  }
+
+  .resource-card {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 12px;
+    padding: 20px 22px;
+    border: 2px solid var(--black);
+    border-radius: var(--r-md);
+    background: var(--bg-white);
+    box-shadow: var(--shadow-solid);
+    transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .resource-card.is-featured {
+    background: #fffdf4;
+    box-shadow: 4px 4px 0 var(--pink);
+  }
+
+  .resource-card-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .resource-kind-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border: 1.5px solid var(--black);
+    border-radius: var(--r-sm);
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.2;
+  }
+
+  .resource-kind-icon {
+    width: 15px;
+    height: 15px;
+    flex-shrink: 0;
+  }
+
+  .resource-card-tags {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .resource-category-tag {
+    padding: 3px 9px;
+    border: 1.5px solid var(--border-light);
+    border-radius: var(--r-full);
+    background: var(--bg);
+    color: var(--text-mid);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.2;
+  }
+
+  .resource-featured-badge {
+    padding: 3px 9px;
+    border: 1.5px solid var(--black);
+    border-radius: var(--r-full);
+    background: var(--yellow);
+    color: var(--black);
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.2;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  .resource-card-title {
+    margin: 2px 0 0;
+    color: var(--black);
+    font-family: var(--font-display);
+    font-size: var(--text-xl);
+    font-weight: 600;
+    line-height: 1.24;
+  }
+
+  .resource-card-desc {
+    color: var(--text-mid);
+    font-size: var(--text-sm);
+    line-height: 1.55;
+  }
+
+  .resource-card-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: auto;
+    padding-top: 14px;
+    border-top: 1.5px solid var(--border-light);
+  }
+
+  .resource-card-host {
+    min-width: 0;
+    overflow: hidden;
+    color: var(--text-muted);
+    font-size: var(--text-xs);
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .resource-card-actions {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-left: auto;
+  }
+
+  .resource-copy-btn,
+  .resource-open-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 40px;
+    padding: 8px 14px;
+    border: 2px solid var(--black);
+    border-radius: var(--r-full);
+    font-size: var(--text-sm);
+    font-weight: 700;
+    line-height: 1.1;
+    white-space: nowrap;
+    transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .resource-copy-btn {
+    background: var(--bg);
+    color: var(--black);
+  }
+
+  .resource-copy-btn[data-copied='true'] {
+    background: #d1fae5;
+    color: #064e3b;
+  }
+
+  .resource-open-btn {
+    background: var(--yellow);
+    color: var(--black);
+  }
+
+  /* Skeleton cards */
+  .skeleton-card {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 20px 22px;
+    border: 2px solid var(--black);
+    border-radius: var(--r-md);
+    background: var(--bg-white);
+    box-shadow: var(--shadow-solid-sm);
+  }
+
+  .skeleton-top {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .skeleton-pill,
+  .skeleton-tag,
+  .skeleton-title,
+  .skeleton-desc,
+  .skeleton-btn {
+    display: block;
+    border-radius: 6px;
+    background: #e9e4d7;
+    animation: resource-skeleton-pulse 1.5s ease-in-out infinite;
+  }
+
+  .skeleton-pill { width: 96px; height: 24px; }
+  .skeleton-tag { width: 72px; height: 24px; border-radius: 999px; }
+  .skeleton-title { width: 82%; height: 22px; }
+  .skeleton-title.short { width: 54%; }
+  .skeleton-desc { width: 100%; height: 14px; }
+  .skeleton-desc.short { width: 70%; }
+
+  .skeleton-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 8px;
+    padding-top: 12px;
+    border-top: 1.5px solid var(--border-light);
+  }
+
+  .skeleton-btn { width: 92px; height: 38px; border-radius: 999px; }
+  .skeleton-btn.primary { width: 96px; background: #f3e8a4; }
+
+  @keyframes resource-skeleton-pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.45; }
+  }
+
+  .empty-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 12px;
+    padding: clamp(28px, 5vw, 52px) 24px;
+    border: 2px solid var(--black);
+    border-radius: var(--r-lg);
+    background: var(--bg-white);
+    box-shadow: var(--shadow-solid);
+  }
+
+  .empty-icon svg {
+    width: 52px;
+    height: 52px;
+  }
+
+  .empty-card h2 {
+    font-size: clamp(24px, 3vw, 32px);
+  }
+
+  .empty-card p {
+    max-width: 48ch;
+    color: var(--text-mid);
+  }
+
+  .empty-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 12px;
+    margin-top: 8px;
+  }
+
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .devcon-back-link:hover,
+    .category-pill:hover,
+    .resource-copy-btn:hover,
+    .resource-open-btn:hover {
+      transform: translate(-1px, -2px);
+    }
+
+    .resource-card:hover {
+      transform: translate(-2px, -3px);
+    }
+  }
+
+  @media (max-width: 900px) {
+    .resources-hero-body {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .resources-meta-panel {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .resources-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  @media (max-width: 640px) {
+    .page-shell {
+      width: min(100% - 32px, 1200px);
+    }
+
+    .resource-card-actions {
+      width: 100%;
+    }
+
+    .resource-copy-btn,
+    .resource-open-btn {
+      flex: 1 1 0;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .live-dot,
+    .skeleton-pill,
+    .skeleton-tag,
+    .skeleton-title,
+    .skeleton-desc,
+    .skeleton-btn {
+      animation: none;
+    }
+
+    .devcon-back-link,
+    .category-pill,
+    .resource-card,
+    .resource-copy-btn,
+    .resource-open-btn {
+      transition: none;
+      transform: none !important;
+    }
+  }
+</style>

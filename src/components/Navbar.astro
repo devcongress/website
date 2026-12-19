@@ -6,13 +6,15 @@ interface Props {
 
 const { slackUrl, donationPath } = Astro.props;
 const conference = Astro.url.pathname === '/devcon26' || Astro.url.pathname.startsWith('/devcon26/');
-const guardNavigation = Astro.url.pathname.replace(/\/$/, '') === '/events/submit';
+const currentPath = Astro.url.pathname.replace(/\/$/, '') || '/';
+const guardNavigation = currentPath === '/events/submit';
 const links = conference ? [
   { href: '/devcon26/#about', label: 'About' },
   { href: '/devcon26/#the-day', label: 'The day' },
   { href: '/devcon26/#speakers', label: 'Speakers' },
   { href: '/devcon26/#tickets', label: 'Tickets' },
   { href: '/devcon26/#faqs', label: 'FAQs' },
+  { href: '/devcon26/resources', label: 'Resources' },
 ] : [
   { href: '/#community', label: 'Community' },
   { href: 'https://connect.devcongress.org/', label: 'Connect' },
@@ -29,7 +31,7 @@ const links = conference ? [
     </a>
     <nav class="navbar-links" aria-label={conference ? 'DevCon26 sections' : 'Primary'}>
       {links.map((link) => (
-        <a href={link.href} aria-current={Astro.url.pathname === link.href ? 'page' : undefined} data-confirm-navigation={guardNavigation || undefined}><span class="nav-link-label">{link.label}</span></a>
+        <a href={link.href} aria-current={currentPath === link.href.replace(/\/$/, '') ? 'page' : undefined} data-confirm-navigation={guardNavigation || undefined}><span class="nav-link-label">{link.label}</span></a>
       ))}
     </nav>
     <div class="navbar-actions">
@@ -44,7 +46,7 @@ const links = conference ? [
   <div class="mobile-menu" id="site-mobile-menu" aria-hidden="true" inert>
     <nav aria-label={conference ? 'DevCon26 mobile sections' : 'Mobile navigation'}>
       {links.map((link) => (
-        <a href={link.href} aria-current={Astro.url.pathname === link.href ? 'page' : undefined} data-confirm-navigation={guardNavigation || undefined}><span class="nav-link-label">{link.label}</span>{!link.href.includes('#') && <span aria-hidden="true">↗</span>}</a>
+        <a href={link.href} aria-current={currentPath === link.href.replace(/\/$/, '') ? 'page' : undefined} data-confirm-navigation={guardNavigation || undefined}><span class="nav-link-label">{link.label}</span>{!link.href.includes('#') && <span aria-hidden="true">↗</span>}</a>
       ))}
     </nav>
     <div class="mobile-actions">

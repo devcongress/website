@@ -3,6 +3,7 @@ import { getCollection } from 'astro:content';
 import Base from '../../layouts/Base.astro';
 import Devcon26HomeLink from '../../components/Devcon26HomeLink.astro';
 import AttendanceCounter from '../../components/AttendanceCounter.astro';
+import Devcon26ResourcesStrip from '../../components/Devcon26ResourcesStrip.astro';
 import Devcon26SpeakersSection from '../../components/Devcon26SpeakersSection.astro';
 import {
   DEFAULT_EMS_API_ORIGIN,
@@ -329,6 +330,8 @@ function packageEnquiryLink(sponsorship: (typeof sponsorshipPackages)[number]) {
           <AttendanceCounter variant="hanging" />
         </div>
       </section>
+
+      <Devcon26ResourcesStrip variant="devcon26" apiOrigin={sponsorsApiOrigin} />
 
       <section id="about" class="story-section page-shell" aria-labelledby="story-title">
         <div class="story-heading">

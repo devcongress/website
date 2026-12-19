@@ -71,6 +71,7 @@ type SpeakerNameSlot = {
 type SponsorRowSlot = {
   session: HTMLElement;
   sponsorIds: string[];
+  isSpotlight: boolean;
 };
 
 const HEX_BG_PATTERN = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
@@ -133,6 +134,11 @@ function isKeynoteRow(row: ProgrammeRow): boolean {
 
 function isOpeningRow(row: ProgrammeRow): boolean {
   return /\b(opening|welcome)\b/i.test(row.title);
+}
+
+function isSponsorSpotlightRow(row: ProgrammeRow): boolean {
+  return row.type === 'sponsor_spotlight'
+    || /^sponsorship\s+spotlight$/i.test(row.speaker?.trim() ?? '');
 }
 
 function resolveRoom(row: ProgrammeRow): ProgrammeRoom {
@@ -352,6 +358,7 @@ function renderSessionSponsors(
   session: HTMLElement,
   sponsorIds: readonly string[],
   sponsorMap: ReadonlyMap<string, ProgrammeSponsor>,
+  isSpotlight = false,
 ): void {
   const existing = session.querySelector('.programme-row-sponsors');
 
@@ -361,8 +368,6 @@ function renderSessionSponsors(
   const matchedSponsors = sponsorIds
     .map((id) => sponsorMap.get(id))
     .filter((sponsor): sponsor is ProgrammeSponsor => Boolean(sponsor));
-
-  if (!matchedSponsors.length) return;
 
   const logoHolders: HTMLElement[] = [];
 
@@ -382,7 +387,12 @@ function renderSessionSponsors(
       anchor.href = href;
       anchor.target = '_blank';
       anchor.rel = 'noopener noreferrer';
-      anchor.setAttribute('aria-label', `Supported by ${sponsor.name} (opens in a new tab)`);
+      anchor.setAttribute(
+        'aria-label',
+        isSpotlight
+          ? `${sponsor.name} — Sponsorship Spotlight (opens in a new tab)`
+          : `Supported by ${sponsor.name} (opens in a new tab)`,
+      );
     }
     if (sponsor.backgroundColor && HEX_BG_PATTERN.test(sponsor.backgroundColor.trim())) {
       holder.style.backgroundColor = sponsor.backgroundColor.trim();
@@ -396,16 +406,22 @@ function renderSessionSponsors(
     logoHolders.push(holder);
   }
 
-  if (!logoHolders.length) return;
+  if (!logoHolders.length && !isSpotlight) return;
 
   const sponsorsWrap = document.createElement('div');
   const label = document.createElement('span');
 
   session.setAttribute('data-has-sponsors', 'true');
-  sponsorsWrap.className = 'programme-row-sponsors';
+  sponsorsWrap.className = isSpotlight
+    ? 'programme-row-sponsors programme-row-sponsors--spotlight'
+    : 'programme-row-sponsors';
   label.className = 'programme-sponsors-label';
-  label.textContent = 'Supported by';
-  sponsorsWrap.append(label, ...logoHolders);
+  label.textContent = isSpotlight ? 'Sponsorship Spotlight' : 'Supported by';
+  if (isSpotlight) {
+    sponsorsWrap.append(...logoHolders, label);
+  } else {
+    sponsorsWrap.append(label, ...logoHolders);
+  }
   session.append(sponsorsWrap);
 }
 
@@ -451,6 +467,10 @@ function rowSpeakers(row: ProgrammeRow): SpeakerEntry[] {
 
   const fallback = row.speaker?.trim();
 
+  if (fallback && isSponsorSpotlightRow(row)) {
+    return [];
+  }
+
   if (fallback) {
     const isKeynoteSpeaker = isKeynoteRow(row) || /elsie\s+kauffman/i.test(fallback);
 
@@ -466,7 +486,7 @@ function rowSpeakers(row: ProgrammeRow): SpeakerEntry[] {
     return [{
       id: 'website:moderator',
       name: 'Angela Akua Asante',
-      role: 'Moderator',
+      role: 'Emcee',
       photoUrl: '/images/speakers/moderator.jpg',
       externalUrl: 'https://www.linkedin.com/in/angelaasante/',
     }];
@@ -730,7 +750,7 @@ export async function initializeDevcon26Programme(root: HTMLElement | null, spea
       const refreshedSponsors = parseProgrammeSponsors(root);
 
       for (const slot of activeSponsorRowSlots) {
-        renderSessionSponsors(slot.session, slot.sponsorIds, refreshedSponsors);
+        renderSessionSponsors(slot.session, slot.sponsorIds, refreshedSponsors, slot.isSpotlight);
       }
     });
   }
@@ -797,11 +817,12 @@ export async function initializeDevcon26Programme(root: HTMLElement | null, spea
         const room = resolveRoom(row);
         const resolvedSpeakers = rowSpeakers(row);
         const rowIsBreak = isBreakRow(row);
+        const rowIsSpotlight = isSponsorSpotlightRow(row);
         const title = document.createElement('h4');
 
         session.className = 'programme-session';
         session.setAttribute('data-session-room', room);
-        session.setAttribute('data-type', rowIsBreak ? 'break' : row.type);
+        session.setAttribute('data-type', rowIsBreak ? 'break' : rowIsSpotlight ? 'sponsor_spotlight' : row.type);
         if (isKeynoteRow(row)) session.setAttribute('data-keynote', 'true');
         if (resolvedSpeakers.length > 0) session.setAttribute('data-has-speakers', 'true');
 
@@ -892,9 +913,13 @@ export async function initializeDevcon26Programme(root: HTMLElement | null, spea
           session.append(speakers);
         }
 
-        if (row.sponsorIds?.length) {
-          sponsorRowSlots.push({ session, sponsorIds: [...row.sponsorIds] });
-          renderSessionSponsors(session, row.sponsorIds, sponsorMap);
+        if (row.sponsorIds?.length || rowIsSpotlight) {
+          const sponsorIds = row.sponsorIds?.length ? [...row.sponsorIds] : [];
+
+          if (sponsorIds.length) {
+            sponsorRowSlots.push({ session, sponsorIds, isSpotlight: rowIsSpotlight });
+          }
+          renderSessionSponsors(session, sponsorIds, sponsorMap, rowIsSpotlight);
         }
 
         sessionsWrap.append(session);

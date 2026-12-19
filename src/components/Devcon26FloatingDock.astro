@@ -1,0 +1,372 @@
+---
+---
+
+<nav
+  class="floating-dock"
+  data-devcon-floating-dock
+  data-ready="false"
+  data-visible="false"
+  data-show-merch="false"
+  data-show-top="false"
+  aria-label="Quick page navigation"
+  aria-hidden="true"
+>
+  <span class="dock-slot dock-slot-merch">
+    <span class="dock-slot-inner">
+      <button
+        type="button"
+        class="dock-merch"
+        data-dock-merch
+        aria-label="Jump to DevCon26 merch"
+        aria-hidden="true"
+        tabindex="-1"
+      >
+        <span class="dock-thumbs" aria-hidden="true">
+          <span class="dock-thumb dock-thumb-tote">
+            <svg viewBox="0 0 24 24" fill="none">
+              <path d="M9 8V6.5a3 3 0 0 1 6 0V8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+              <rect x="5" y="8" width="14" height="12" rx="2.5" stroke="currentColor" stroke-width="1.6" />
+            </svg>
+          </span>
+          <span class="dock-thumb dock-thumb-shirt">
+            <svg viewBox="0 0 24 24" fill="none">
+              <path
+                d="M8.5 5 4 7.5l2 3.5 2-1v9h8v-9l2 1 2-3.5L15.5 5a3.7 3.7 0 0 1-7 0Z"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linejoin="round"
+              />
+            </svg>
+          </span>
+        </span>
+        <span class="dock-label">Merch</span>
+        <span class="dock-arrow" aria-hidden="true">↓</span>
+      </button>
+    </span>
+  </span>
+
+  <span class="dock-slot dock-slot-divider" aria-hidden="true">
+    <span class="dock-slot-inner">
+      <span class="dock-divider"></span>
+    </span>
+  </span>
+
+  <span class="dock-slot dock-slot-top">
+    <span class="dock-slot-inner">
+      <button
+        type="button"
+        class="dock-top"
+        data-dock-top
+        aria-label="Back to top"
+        aria-hidden="true"
+        tabindex="-1"
+      >
+        <svg class="dock-progress" viewBox="0 0 36 36" aria-hidden="true">
+          <circle class="dock-progress-track" cx="18" cy="18" r="15.5" />
+          <circle class="dock-progress-fill" cx="18" cy="18" r="15.5" data-dock-progress-ring />
+        </svg>
+        <svg class="dock-top-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <path d="M8 12.5V3.5M4.25 7.25 8 3.5l3.75 3.75" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+      </button>
+    </span>
+  </span>
+</nav>
+
+<style>
+  .floating-dock {
+    --dock-ease-fluid: cubic-bezier(0.32, 0.72, 0, 1);
+    --dock-ease-spring: cubic-bezier(0.22, 1.12, 0.36, 1);
+    --dock-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+
+    position: fixed;
+    z-index: 90;
+    right: clamp(16px, 2.5vw, 28px);
+    bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+    display: inline-flex;
+    align-items: center;
+    gap: 0;
+    padding: 5px;
+    border: 1px solid rgb(17 17 17 / 11%);
+    border-radius: 999px;
+    background: rgb(252 250 245 / 82%);
+    -webkit-backdrop-filter: blur(14px) saturate(140%);
+    backdrop-filter: blur(14px) saturate(140%);
+    box-shadow:
+      0 10px 30px rgb(17 17 17 / 8%),
+      0 1px 3px rgb(17 17 17 / 4%);
+    opacity: 0;
+    pointer-events: none;
+    backface-visibility: hidden;
+    will-change: transform, opacity;
+    transform: translate3d(0, 14px, 0) scale(0.92);
+    transition:
+      opacity 260ms var(--dock-ease-out),
+      transform 380ms var(--dock-ease-spring);
+  }
+
+  .floating-dock[data-ready='false'],
+  .floating-dock[data-ready='false'] * {
+    transition: none !important;
+  }
+
+  .floating-dock[data-visible='true'] {
+    opacity: 1;
+    pointer-events: auto;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+
+  /* Liquid collapsible horizontal tracks (0fr <-> 1fr) avoid abrupt display:none pops. */
+  .dock-slot {
+    display: inline-grid;
+    grid-template-columns: 0fr;
+    align-items: center;
+    pointer-events: none;
+    transition: grid-template-columns 360ms var(--dock-ease-fluid);
+  }
+
+  .dock-slot-inner {
+    display: inline-flex;
+    align-items: center;
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .floating-dock[data-show-merch='true'] .dock-slot-merch,
+  .floating-dock[data-show-top='true'] .dock-slot-top {
+    grid-template-columns: 1fr;
+    pointer-events: auto;
+    transition: grid-template-columns 400ms var(--dock-ease-fluid);
+  }
+
+  .floating-dock[data-show-merch='true'][data-show-top='true'] .dock-slot-divider {
+    grid-template-columns: 1fr;
+    transition: grid-template-columns 360ms var(--dock-ease-fluid);
+  }
+
+  .dock-merch,
+  .dock-top {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    background: transparent;
+    color: var(--dc-ink, #111);
+    white-space: nowrap;
+    cursor: pointer;
+    opacity: 0;
+    will-change: transform, opacity;
+    transition:
+      opacity 150ms cubic-bezier(0.4, 0, 1, 1),
+      transform 240ms var(--dock-ease-fluid),
+      background-color 180ms var(--dock-ease-out),
+      color 180ms var(--dock-ease-out);
+  }
+
+  .dock-merch {
+    gap: 8px;
+    min-height: 38px;
+    padding: 4px 12px 4px 5px;
+    border-radius: 999px;
+    font-family: var(--font-body, system-ui, sans-serif);
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    line-height: 1;
+    transform-origin: left center;
+    transform: translate3d(-6px, 0, 0) scale(0.86);
+  }
+
+  .dock-top {
+    position: relative;
+    width: 38px;
+    height: 38px;
+    padding: 0;
+    border-radius: 999px;
+    transform-origin: center;
+    transform: translate3d(6px, 0, 0) scale(0.82);
+  }
+
+  .floating-dock[data-show-merch='true'] .dock-merch,
+  .floating-dock[data-show-top='true'] .dock-top {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+    transition:
+      opacity 240ms var(--dock-ease-out) 45ms,
+      transform 400ms var(--dock-ease-spring) 20ms,
+      background-color 180ms var(--dock-ease-out),
+      color 180ms var(--dock-ease-out);
+  }
+
+  .dock-divider {
+    display: block;
+    flex: 0 0 auto;
+    width: 1px;
+    height: 18px;
+    margin-inline: 5px;
+    background: rgb(17 17 17 / 13%);
+    opacity: 0;
+    transform: scaleY(0.25);
+    transition:
+      opacity 150ms cubic-bezier(0.4, 0, 1, 1),
+      transform 220ms var(--dock-ease-fluid);
+  }
+
+  .floating-dock[data-show-merch='true'][data-show-top='true'] .dock-divider {
+    opacity: 1;
+    transform: scaleY(1);
+    transition:
+      opacity 220ms var(--dock-ease-out) 70ms,
+      transform 320ms var(--dock-ease-spring) 50ms;
+  }
+
+  .dock-thumbs {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .dock-thumb {
+    display: inline-grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    border: 1px solid rgb(17 17 17 / 14%);
+    border-radius: 999px;
+    background: #ffffff;
+    color: var(--dc-ink, #111);
+    transition: transform 240ms var(--dock-ease-spring);
+  }
+
+  .dock-thumb svg {
+    width: 13px;
+    height: 13px;
+  }
+
+  .dock-thumb-tote {
+    z-index: 2;
+  }
+
+  .dock-thumb-shirt {
+    margin-left: -8px;
+    background: oklch(0.954 0.009 86);
+    z-index: 1;
+  }
+
+  .dock-arrow {
+    color: rgb(17 17 17 / 52%);
+    font-size: 12px;
+    line-height: 1;
+    transition: transform 220ms var(--dock-ease-spring), color 180ms var(--dock-ease-out);
+  }
+
+  .dock-progress {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    transform: rotate(-90deg);
+  }
+
+  .dock-progress-track {
+    fill: none;
+    stroke: rgb(17 17 17 / 9%);
+    stroke-width: 1.75;
+  }
+
+  .dock-progress-fill {
+    fill: none;
+    stroke: var(--dc-pink, #ff2e88);
+    stroke-width: 1.75;
+    stroke-linecap: round;
+    stroke-dasharray: 97.39;
+    stroke-dashoffset: 97.39;
+    transition: stroke-dashoffset 120ms linear;
+  }
+
+  .dock-top-icon {
+    position: relative;
+    z-index: 1;
+    width: 15px;
+    height: 15px;
+    transition: transform 220ms var(--dock-ease-spring);
+  }
+
+  .floating-dock[data-show-merch='true'] .dock-merch:active,
+  .floating-dock[data-show-top='true'] .dock-top:active {
+    transform: translate3d(0, 0, 0) scale(0.94);
+    transition-duration: 120ms;
+    transition-delay: 0ms;
+  }
+
+  .dock-merch:focus-visible,
+  .dock-top:focus-visible {
+    outline: 2px solid var(--dc-pink, #ff2e88);
+    outline-offset: 2px;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .dock-merch:hover {
+      background: rgb(17 17 17 / 5%);
+    }
+
+    .dock-merch:hover .dock-arrow {
+      color: var(--dc-ink, #111);
+      transform: translate3d(0, 1.5px, 0);
+    }
+
+    .dock-merch:hover .dock-thumb-tote {
+      transform: translate3d(-1px, 0, 0);
+    }
+
+    .dock-merch:hover .dock-thumb-shirt {
+      transform: translate3d(1px, 0, 0);
+    }
+
+    .dock-top:hover {
+      background: rgb(17 17 17 / 5%);
+    }
+
+    .dock-top:hover .dock-top-icon {
+      transform: translate3d(0, -1.5px, 0);
+    }
+  }
+
+  @media (max-width: 720px) {
+    .floating-dock {
+      left: 50%;
+      right: auto;
+      max-width: calc(100vw - 24px);
+      bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+      transform: translate3d(-50%, 14px, 0) scale(0.92);
+    }
+
+    .floating-dock[data-visible='true'] {
+      transform: translate3d(-50%, 0, 0) scale(1);
+    }
+
+    .dock-merch {
+      min-height: 44px;
+      padding: 4px 14px 4px 6px;
+    }
+
+    .dock-top {
+      width: 44px;
+      height: 44px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .floating-dock,
+    .dock-slot,
+    .dock-merch,
+    .dock-top,
+    .dock-divider,
+    .dock-thumb,
+    .dock-arrow,
+    .dock-top-icon,
+    .dock-progress-fill {
+      transition: none !important;
+    }
+  }
+</style>

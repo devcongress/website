@@ -7,8 +7,18 @@ const { apiOrigin } = Astro.props;
 
 const merchItems = [
   {
-    id: 'tote-bag',
+    id: 'shirt-1',
     index: '01',
+    name: 'DevCon26 T-Shirt · Light',
+    material: 'Heavyweight cotton',
+    status: 'In production',
+    description: 'Relaxed-fit heavyweight cotton tee with our limited DevCon26 Accra mark.',
+    detail: 'Sizes & pricing soon',
+    artwork: 'shirt-light',
+  },
+  {
+    id: 'tote-bag',
+    index: '02',
     name: 'DevCongress Tote Bag',
     material: 'Heavyweight canvas',
     status: 'In production',
@@ -17,21 +27,21 @@ const merchItems = [
     artwork: 'tote',
   },
   {
-    id: 't-shirt',
-    name: 'DevCon26 T-Shirt',
-    index: '02',
+    id: 'shirt-2',
+    index: '03',
+    name: 'DevCon26 T-Shirt · Dark',
     material: 'Heavyweight cotton',
     status: 'In production',
-    description: 'Relaxed-fit tee finished with our limited Accra conference mark.',
+    description: 'Classic conference tee crafted for everyday builds and community nights.',
     detail: 'Sizes & pricing soon',
-    artwork: 'shirt',
+    artwork: 'shirt-dark',
   },
 ] as const;
 ---
 
 <section
   id="merch"
-  class="merch-section page-shell"
+  class="merch-section"
   aria-labelledby="merch-title"
   data-devcon-merch-section
   data-api-origin={apiOrigin}
@@ -50,12 +60,21 @@ const merchItems = [
   <ul class="merch-grid" aria-label="DevCon26 merch preview">
     {merchItems.map((item) => (
       <li class="merch-tile" data-merch-item={item.id}>
-        <div class="merch-stage" aria-hidden="true">
-          <span class="merch-index">{item.index}</span>
-          <span class="merch-tag">{item.material}</span>
+        <div class="merch-stage" data-merch-stage>
+          <span class="merch-index" aria-hidden="true">{item.index}</span>
+          <span class="merch-tag" data-merch-material aria-hidden="true">{item.material}</span>
+
+          <img
+            class="merch-photo"
+            data-merch-photo
+            alt={item.name}
+            loading="lazy"
+            decoding="async"
+            hidden
+          />
 
           {item.artwork === 'tote' ? (
-            <svg class="merch-drawing" viewBox="0 0 260 210" fill="none">
+            <svg class="merch-drawing" data-merch-placeholder viewBox="0 0 260 210" fill="none" aria-hidden="true">
               <ellipse cx="130" cy="186" rx="64" ry="8" fill="currentColor" opacity="0.06" />
               <path
                 d="M96 72V50c0-18.778 15.222-34 34-34s34 15.222 34 34v22"
@@ -86,8 +105,28 @@ const merchItems = [
               <rect x="114" y="130" width="36" height="4" rx="2" fill="currentColor" opacity="0.24" />
               <path d="M88 156h84" stroke="currentColor" stroke-width="1" opacity="0.12" />
             </svg>
+          ) : item.artwork === 'shirt-dark' ? (
+            <svg class="merch-drawing" data-merch-placeholder viewBox="0 0 260 210" fill="none" aria-hidden="true">
+              <ellipse cx="130" cy="186" rx="68" ry="8" fill="currentColor" opacity="0.08" />
+              <path
+                d="M95 30 50 54l19 36 22-11v96h78V79l22 11 19-36-45-24c-7 13-19 20-35 20s-28-7-35-20Z"
+                fill="#1d1e20"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linejoin="round"
+              />
+              <path
+                d="M101 34c7 10 17 15 29 15s22-5 29-15"
+                stroke="#ffffff"
+                stroke-width="1"
+                opacity="0.24"
+              />
+              <circle cx="130" cy="108" r="16" stroke="#ffffff" stroke-width="1.4" opacity="0.72" />
+              <circle cx="130" cy="108" r="6" fill="var(--dc-pink, #ff2e88)" />
+              <rect x="106" y="136" width="48" height="4.5" rx="2.25" fill="#ffffff" opacity="0.32" />
+            </svg>
           ) : (
-            <svg class="merch-drawing" viewBox="0 0 260 210" fill="none">
+            <svg class="merch-drawing" data-merch-placeholder viewBox="0 0 260 210" fill="none" aria-hidden="true">
               <ellipse cx="130" cy="186" rx="68" ry="8" fill="currentColor" opacity="0.06" />
               <path
                 d="M95 30 50 54l19 36 22-11v96h78V79l22 11 19-36-45-24c-7 13-19 20-35 20s-28-7-35-20Z"
@@ -112,14 +151,14 @@ const merchItems = [
 
         <div class="merch-body">
           <div class="merch-title-row">
-            <h3>{item.name}</h3>
+            <h3 data-merch-name>{item.name}</h3>
             <span class="merch-status">
               <span class="merch-status-dot" aria-hidden="true"></span>
               {item.status}
             </span>
           </div>
-          <p class="merch-description">{item.description}</p>
-          <p class="merch-meta">{item.detail}</p>
+          <p class="merch-description" data-merch-description>{item.description}</p>
+          <p class="merch-meta" data-merch-detail>{item.detail}</p>
         </div>
       </li>
     ))}
@@ -128,8 +167,11 @@ const merchItems = [
 
 <style>
   .merch-section {
+    width: min(100% - 64px, 1200px);
+    margin-inline: auto;
     padding-block: clamp(68px, 8vw, 112px);
     border-top: 1px solid var(--dc-rule);
+    scroll-margin-top: 84px;
   }
 
   .merch-section[hidden] {
@@ -141,7 +183,7 @@ const merchItems = [
     grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
     align-items: end;
     gap: 20px clamp(24px, 5vw, 64px);
-    margin-bottom: clamp(32px, 4.5vw, 52px);
+    margin-bottom: clamp(32px, 4.5vw, 48px);
   }
 
   .merch-caption {
@@ -178,8 +220,8 @@ const merchItems = [
 
   .merch-grid {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: clamp(18px, 2.5vw, 24px);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: clamp(16px, 2vw, 24px);
     margin: 0;
     padding: 0;
     list-style: none;
@@ -199,18 +241,24 @@ const merchItems = [
     position: relative;
     display: grid;
     place-items: center;
-    aspect-ratio: 16 / 10.5;
-    padding: clamp(24px, 3vw, 36px);
+    aspect-ratio: 4 / 3.4;
+    padding: clamp(20px, 2.5vw, 28px);
     background: oklch(0.954 0.009 86);
     border-bottom: 1px solid rgb(17 17 17 / 7%);
     color: var(--dc-ink);
+    overflow: hidden;
+  }
+
+  .merch-stage[data-has-photo='true'] {
+    padding: 0;
   }
 
   .merch-index {
     position: absolute;
-    top: 16px;
-    left: 18px;
-    color: rgb(17 17 17 / 38%);
+    top: 14px;
+    left: 16px;
+    z-index: 2;
+    color: rgb(17 17 17 / 42%);
     font-family: var(--font-mono, ui-monospace, monospace);
     font-size: 12px;
     font-weight: 500;
@@ -220,16 +268,40 @@ const merchItems = [
 
   .merch-tag {
     position: absolute;
-    top: 16px;
-    right: 18px;
+    top: 14px;
+    right: 16px;
+    z-index: 2;
     color: var(--dc-muted);
-    font-size: 11.5px;
+    font-size: 11px;
     font-weight: 600;
     letter-spacing: 0.03em;
   }
 
+  .merch-stage[data-has-photo='true'] .merch-index,
+  .merch-stage[data-has-photo='true'] .merch-tag {
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: rgb(252 250 245 / 86%);
+    color: var(--dc-ink);
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+  }
+
+  .merch-photo {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    transition: transform 320ms var(--dc-ease);
+  }
+
+  .merch-photo[hidden],
+  .merch-drawing[hidden] {
+    display: none;
+  }
+
   .merch-drawing {
-    width: min(230px, 68%);
+    width: min(210px, 72%);
     height: auto;
     transition: transform 280ms var(--dc-ease);
   }
@@ -239,7 +311,7 @@ const merchItems = [
     flex: 1 1 auto;
     flex-direction: column;
     gap: 8px;
-    padding: clamp(20px, 2.4vw, 26px);
+    padding: clamp(18px, 2vw, 22px);
   }
 
   .merch-title-row {
@@ -247,16 +319,16 @@ const merchItems = [
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 8px 12px;
+    gap: 6px 10px;
   }
 
   .merch-body h3 {
     margin: 0;
     font-family: var(--font-display);
-    font-size: clamp(20px, 1.8vw, 24px);
+    font-size: clamp(18px, 1.5vw, 21px);
     font-weight: 600;
     letter-spacing: -0.02em;
-    line-height: 1.2;
+    line-height: 1.25;
   }
 
   .merch-status {
@@ -264,7 +336,7 @@ const merchItems = [
     align-items: center;
     gap: 6px;
     color: var(--dc-muted);
-    font-size: 12px;
+    font-size: 11.5px;
     font-weight: 600;
     white-space: nowrap;
   }
@@ -301,9 +373,23 @@ const merchItems = [
     .merch-tile:hover .merch-drawing {
       transform: translateY(-3px) scale(1.02);
     }
+
+    .merch-tile:hover .merch-photo {
+      transform: scale(1.03);
+    }
+  }
+
+  @media (max-width: 960px) {
+    .merch-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
   }
 
   @media (max-width: 760px) {
+    .merch-section {
+      width: min(100% - 40px, 1200px);
+    }
+
     .merch-header {
       grid-template-columns: 1fr;
       align-items: start;
@@ -317,7 +403,8 @@ const merchItems = [
 
   @media (prefers-reduced-motion: reduce) {
     .merch-tile,
-    .merch-drawing {
+    .merch-drawing,
+    .merch-photo {
       transition: none;
     }
   }

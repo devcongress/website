@@ -2,12 +2,50 @@ export const MERCH_PATH = '/api/public/annual-conference/2026/merch';
 export const MERCH_RELAY_PATH = '/devcon26/api/merch';
 export const DEFAULT_EMS_API_ORIGIN = 'https://em.devcongress.org';
 
-export interface Devcon26MerchVisibility {
-  visible: boolean;
-  updatedAt: string | null;
+const ITEM_ID_PATTERN = /^[a-z0-9][a-z0-9_-]{0,63}$/;
+const VERSION_PATTERN = /^[A-Za-z0-9_-]{16}$/;
+
+export interface Devcon26MerchItem {
+  id: string;
+  kind: 'shirt' | 'tote';
+  name: string;
+  description: string;
+  material: string;
+  detail: string;
+  imageUrl: string | null;
+  imageVersion: string | null;
 }
 
-export function parseMerchVisibility(value: unknown): Devcon26MerchVisibility | null {
+export interface Devcon26MerchPayload {
+  visible: boolean;
+  updatedAt: string | null;
+  items: Devcon26MerchItem[];
+}
+
+export function isValidMerchItemId(id: string): boolean {
+  return ITEM_ID_PATTERN.test(id);
+}
+
+export function safeMerchImageUrl(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+
+  if (!trimmed) return null;
+  if (trimmed.startsWith('/devcon26/api/merch/')) return trimmed;
+
+  try {
+    const parsed = new URL(trimmed);
+
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return null;
+    if (parsed.username || parsed.password) return null;
+
+    return parsed.href;
+  } catch {
+    return null;
+  }
+}
+
+export function parseMerchPayload(value: unknown, useSameOriginRelay = false): Devcon26MerchPayload | null {
   if (!value || typeof value !== 'object') return null;
 
   const candidate = value as Record<string, unknown>;
@@ -17,9 +55,47 @@ export function parseMerchVisibility(value: unknown): Devcon26MerchVisibility | 
     return null;
   }
 
+  const rawItems = Array.isArray(candidate.items) ? candidate.items : [];
+  const items: Devcon26MerchItem[] = [];
+
+  for (const entry of rawItems) {
+    if (!entry || typeof entry !== 'object') continue;
+    const item = entry as Record<string, unknown>;
+    const id = typeof item.id === 'string' ? item.id.trim() : '';
+
+    if (!isValidMerchItemId(id)) continue;
+    const kind = item.kind === 'tote' ? 'tote' : item.kind === 'shirt' ? 'shirt' : null;
+    const name = typeof item.name === 'string' ? item.name.trim() : '';
+    const description = typeof item.description === 'string' ? item.description.trim() : '';
+    const material = typeof item.material === 'string' ? item.material.trim() : '';
+    const detail = typeof item.detail === 'string' ? item.detail.trim() : '';
+
+    if (!kind || !name) continue;
+
+    const imageVersion = typeof item.imageVersion === 'string' && VERSION_PATTERN.test(item.imageVersion)
+      ? item.imageVersion
+      : null;
+    const rawUrl = safeMerchImageUrl(item.imageUrl);
+    const imageUrl = useSameOriginRelay && imageVersion
+      ? `${MERCH_RELAY_PATH}/${encodeURIComponent(id)}/image?v=${encodeURIComponent(imageVersion)}`
+      : rawUrl;
+
+    items.push({
+      id,
+      kind,
+      name,
+      description,
+      material,
+      detail,
+      imageUrl,
+      imageVersion,
+    });
+  }
+
   return {
     visible: candidate.visible,
     updatedAt: typeof candidate.updatedAt === 'string' ? candidate.updatedAt : null,
+    items,
   };
 }
 
@@ -70,12 +146,13 @@ export function isLocalPreviewMerchOverride(): boolean {
   return params.get('previewMerch') === '1';
 }
 
-export async function fetchDevcon26MerchVisibility(configuredOrigin: string): Promise<boolean> {
-  if (isLocalPreviewMerchOverride()) return true;
-
+export async function fetchDevcon26MerchPayload(configuredOrigin: string): Promise<Devcon26MerchPayload> {
+  const forcePreview = isLocalPreviewMerchOverride();
   const endpoint = merchEndpoint(configuredOrigin, window.location.origin);
 
-  if (!endpoint) return false;
+  if (!endpoint) {
+    return { visible: forcePreview, updatedAt: null, items: [] };
+  }
 
   try {
     const response = await fetch(endpoint, {
@@ -85,12 +162,21 @@ export async function fetchDevcon26MerchVisibility(configuredOrigin: string): Pr
       signal: AbortSignal.timeout(8_000),
     });
 
-    if (!response.ok) return false;
+    if (!response.ok) {
+      return { visible: forcePreview, updatedAt: null, items: [] };
+    }
 
-    const parsed = parseMerchVisibility(await response.json());
+    const parsed = parseMerchPayload(await response.json(), false);
 
-    return parsed?.visible === true;
+    if (!parsed) {
+      return { visible: forcePreview, updatedAt: null, items: [] };
+    }
+
+    return {
+      ...parsed,
+      visible: forcePreview || parsed.visible,
+    };
   } catch {
-    return false;
+    return { visible: forcePreview, updatedAt: null, items: [] };
   }
 }

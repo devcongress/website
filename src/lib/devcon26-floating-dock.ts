@@ -1,6 +1,48 @@
-import { DEFAULT_EMS_API_ORIGIN, fetchDevcon26MerchVisibility } from './devcon26-merch';
+import {
+  DEFAULT_EMS_API_ORIGIN,
+  fetchDevcon26MerchPayload,
+  type Devcon26MerchItem,
+} from './devcon26-merch';
 
 const RING_CIRCUMFERENCE = 2 * Math.PI * 15.5;
+
+function applyMerchItems(section: HTMLElement, items: readonly Devcon26MerchItem[]): void {
+  if (!items.length) return;
+
+  for (const item of items) {
+    const card = section.querySelector<HTMLElement>(`[data-merch-item="${CSS.escape(item.id)}"]`);
+
+    if (!card) continue;
+
+    const stage = card.querySelector<HTMLElement>('[data-merch-stage]');
+    const photo = card.querySelector<HTMLImageElement>('[data-merch-photo]');
+    const placeholder = card.querySelector<SVGElement>('[data-merch-placeholder]');
+    const nameEl = card.querySelector<HTMLElement>('[data-merch-name]');
+    const descEl = card.querySelector<HTMLElement>('[data-merch-description]');
+    const materialEl = card.querySelector<HTMLElement>('[data-merch-material]');
+    const detailEl = card.querySelector<HTMLElement>('[data-merch-detail]');
+
+    if (nameEl && item.name) nameEl.textContent = item.name;
+    if (descEl && item.description) descEl.textContent = item.description;
+    if (materialEl && item.material) materialEl.textContent = item.material;
+    if (detailEl && item.detail) detailEl.textContent = item.detail;
+
+    if (photo && placeholder && stage) {
+      if (item.imageUrl) {
+        photo.alt = item.name;
+        photo.src = item.imageUrl;
+        photo.hidden = false;
+        placeholder.setAttribute('hidden', '');
+        stage.dataset.hasPhoto = 'true';
+      } else {
+        photo.removeAttribute('src');
+        photo.hidden = true;
+        placeholder.removeAttribute('hidden');
+        delete stage.dataset.hasPhoto;
+      }
+    }
+  }
+}
 
 export function initDevcon26MerchAndDock(): void {
   const merchSection = document.querySelector<HTMLElement>('[data-devcon-merch-section]');
@@ -91,14 +133,15 @@ export function initDevcon26MerchAndDock(): void {
 
   evaluateState();
 
-  const loadVisibility = async () => {
-    const visible = await fetchDevcon26MerchVisibility(apiOrigin);
+  const loadMerch = async () => {
+    const payload = await fetchDevcon26MerchPayload(apiOrigin);
 
-    merchEnabled = visible;
-    merchSection.hidden = !visible;
+    applyMerchItems(merchSection, payload.items);
+    merchEnabled = payload.visible;
+    merchSection.hidden = !payload.visible;
     evaluateState();
 
-    if (visible && window.location.hash === '#merch') {
+    if (payload.visible && window.location.hash === '#merch') {
       merchSection.scrollIntoView({
         behavior: reducedMotion.matches ? 'auto' : 'smooth',
         block: 'start',
@@ -107,8 +150,8 @@ export function initDevcon26MerchAndDock(): void {
   };
 
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', () => { void loadVisibility(); }, { once: true });
+    document.addEventListener('DOMContentLoaded', () => { void loadMerch(); }, { once: true });
   } else {
-    void loadVisibility();
+    void loadMerch();
   }
 }

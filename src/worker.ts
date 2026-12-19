@@ -3,7 +3,7 @@
 import { ATTENDANCE_RELAY_PATH } from './lib/devcon26-attendance-counter';
 import { serveAttendanceCounter } from './lib/devcon26-attendance-relay';
 import { MERCH_RELAY_PATH } from './lib/devcon26-merch';
-import { serveDevcon26Merch } from './lib/devcon26-merch-relay';
+import { serveDevcon26Merch, serveDevcon26MerchImage } from './lib/devcon26-merch-relay';
 import { SPEAKERS_RELAY_PATH } from './lib/devcon26-speakers';
 import {
   serveDevcon26ProgrammeSpeakerPhoto,
@@ -32,6 +32,7 @@ const EVENT_ROUTE = /^\/events\/([a-zA-Z0-9][a-zA-Z0-9_-]{0,239})\/?$/;
 const SPEAKER_PHOTO_RELAY_ROUTE = /^\/devcon26\/api\/speakers\/([0-9a-fA-F-]{36})\/photo\/?$/;
 const PROGRAMME_SPEAKER_PHOTO_RELAY_ROUTE = /^\/devcon26\/api\/programme\/speakers\/([^/]{1,128})\/photo\/?$/;
 const SPONSOR_LOGO_RELAY_ROUTE = /^\/devcon26\/api\/sponsors\/([a-z0-9][a-z0-9_-]{0,63})\/logo\/?$/;
+const MERCH_IMAGE_RELAY_ROUTE = /^\/devcon26\/api\/merch\/([a-z0-9][a-z0-9_-]{0,63})\/image\/?$/;
 const SOCIAL_CARD_ROUTE = /^\/devcon26\/cards\/([A-Za-z0-9_-]{22,80})\/?$/;
 const SOCIAL_CARD_IMAGE_ROUTE = /^\/devcon26\/cards\/([A-Za-z0-9_-]{22,80})\/image\/?$/;
 const SOCIAL_CARD_PREVIEW_ROUTE = /^\/devcon26\/cards\/([A-Za-z0-9_-]{22,80})\/preview\.svg\/?$/;
@@ -72,6 +73,12 @@ export default {
     if (url.pathname === MERCH_RELAY_PATH) {
       if (!isReadableMethod(request.method)) return methodNotAllowed();
       return serveDevcon26Merch(request);
+    }
+
+    const merchImageMatch = url.pathname.match(MERCH_IMAGE_RELAY_ROUTE);
+    if (merchImageMatch) {
+      if (!isReadableMethod(request.method)) return methodNotAllowed();
+      return serveDevcon26MerchImage(request, merchImageMatch[1], context);
     }
 
     if (url.pathname === SPEAKERS_RELAY_PATH) {

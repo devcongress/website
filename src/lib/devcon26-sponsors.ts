@@ -1,4 +1,4 @@
-export type Devcon26SponsorCategory = 'sponsors' | 'media' | 'community';
+export type Devcon26SponsorCategory = 'sponsors' | 'media' | 'community' | 'showcase';
 
 export interface Devcon26SponsorChapterMeta {
   id: Devcon26SponsorCategory;
@@ -60,7 +60,7 @@ export function isValidSponsorId(id: string): boolean {
 }
 
 export function isValidSponsorCategory(value: unknown): value is Devcon26SponsorCategory {
-  return value === 'sponsors' || value === 'media' || value === 'community';
+  return value === 'sponsors' || value === 'media' || value === 'community' || value === 'showcase';
 }
 
 export function safeSponsorWebsiteUrl(value: unknown): string | null {

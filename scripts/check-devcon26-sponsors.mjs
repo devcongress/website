@@ -77,6 +77,15 @@ const parsed = parsePublicSponsorsPayload({
       logoVersion: null,
     },
     {
+      id: 'giftpal',
+      category: 'showcase',
+      name: 'GiftPal',
+      url: 'https://giftpal.example',
+      backgroundColor: null,
+      logoUrl: 'https://em.devcongress.org/api/public/annual-conference/2026/sponsors/giftpal/logo?v=ShowcaseLogo01',
+      logoVersion: 'ShowcaseLogo01',
+    },
+    {
       id: '../bad',
       category: 'sponsors',
       name: 'Invalid Slug',
@@ -88,13 +97,15 @@ const parsed = parsePublicSponsorsPayload({
   ],
 }, true);
 
-assert.equal(parsed.sponsors.length, 2);
+assert.equal(parsed.sponsors.length, 3);
 assert.equal(parsed.sponsors[0].logoUrl, '/devcon26/api/sponsors/appyl/logo?v=AbCdEfGhIjKlMnOp');
 assert.equal(parsed.sponsors[0].url, 'https://appyl.ai/');
 assert.equal(parsed.sponsors[0].backgroundColor, '#F2F0EA');
 assert.equal(parsed.sponsors[1].url, null, 'Unsafe javascript: links are stripped to null');
 assert.equal(parsed.sponsors[1].backgroundColor, null, 'Non-hex background colors are stripped to null');
 assert.equal(parsed.sponsors[1].logoUrl, '/images/partners/dekka.png');
+assert.equal(parsed.sponsors[2].category, 'showcase');
+assert.equal(parsed.sponsors[2].logoUrl, '/devcon26/api/sponsors/giftpal/logo?v=ShowcaseLogo01');
 
 assert.equal(safeSponsorWebsiteUrl('javascript:alert(1)'), null);
 assert.equal(safeSponsorWebsiteUrl('https://user:pass@example.com'), null);

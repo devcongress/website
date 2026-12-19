@@ -15,62 +15,36 @@ const {
 <section
   class:list={[
     'resources-strip',
-    variant === 'home' ? 'resources-strip--home container' : 'resources-strip--devcon26 page-shell',
+    variant === 'home' ? 'resources-strip--home' : 'resources-strip--devcon26',
   ]}
   aria-labelledby="resources-strip-title"
   data-resources-strip
   data-api-origin={apiOrigin}
 >
-  <div class="folder-shell">
-    <div class="folder-tab">
-      <span class="live-dot" aria-hidden="true"></span>
-      <span>Live at DevCon26 · Resources</span>
-    </div>
-
-    <div class="folder-body">
-      <div class="folder-header">
-        <div class="folder-heading">
-          <h2 id="resources-strip-title" class="folder-title">Conference Resource Desk</h2>
-          <p class="folder-subtitle" data-resources-subtitle>
-            Live docs, sheets, slides, and session links shared by the DevCon26 team.
-          </p>
-        </div>
-
-        <div class="folder-header-actions">
-          <span class="folder-count" data-resources-count hidden></span>
-          <a class="folder-all-link" href="/devcon26/resources">
-            View all resources <span class="folder-all-arrow" aria-hidden="true">→</span>
-          </a>
-        </div>
+  <div class="resources-frame">
+    <div class="resources-bar">
+      <div class="resources-meta">
+        <span class="live-dot" aria-hidden="true"></span>
+        <h2 id="resources-strip-title" class="resources-eyebrow">DevCon26 · Live resources</h2>
+        <span class="resources-count" data-resources-count hidden></span>
       </div>
 
-      <div class="folder-pocket" data-resources-pocket>
-        <a class="folder-empty-card" href="/devcon26/resources" data-resources-empty>
-          <span class="folder-empty-icon" aria-hidden="true">
-            <svg viewBox="0 0 36 36" fill="none">
-              <rect x="4" y="8" width="28" height="22" rx="4" fill="#F7E4AD" stroke="#111111" stroke-width="2" />
-              <path d="M4 12a4 4 0 0 1 4-4h6l2.5 3H28a4 4 0 0 1 4 4v11a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4V12Z" fill="#FFFDF7" stroke="#111111" stroke-width="2" />
-              <rect x="10" y="16" width="16" height="2.4" rx="1.2" fill="#E8117F" />
-              <rect x="10" y="21" width="11" height="2.4" rx="1.2" fill="#111111" opacity="0.28" />
-            </svg>
-          </span>
-          <span class="folder-empty-copy">
-            <span class="folder-empty-badge">Resource Folder</span>
-            <strong class="folder-empty-headline">
-              Conference resources are live here — docs, sheets &amp; session links
-            </strong>
-            <span class="folder-empty-note">
-              Open the resource desk for slides, shared notes, forms, and venue guides.
-            </span>
-          </span>
-          <span class="folder-empty-cta">
-            Open desk <span aria-hidden="true">→</span>
-          </span>
-        </a>
-
-        <div class="folder-grid" data-resources-grid role="list" hidden></div>
-      </div>
+      <a class="resources-all-link" href="/devcon26/resources">
+        All resources <span class="resources-all-arrow" aria-hidden="true">→</span>
+      </a>
     </div>
+
+    <a class="resource-fallback-row" href="/devcon26/resources" data-resources-empty>
+      <span class="fallback-copy">
+        <strong class="fallback-title">Conference resources</strong>
+        <span class="fallback-note">Docs, sheets, slides, and session links shared live by the DevCon26 team.</span>
+      </span>
+      <span class="fallback-cta">
+        Open <span class="row-arrow" aria-hidden="true">→</span>
+      </span>
+    </a>
+
+    <div class="resources-list" data-resources-grid role="list" hidden></div>
   </div>
 </section>
 
@@ -109,80 +83,88 @@ const {
         for (const child of el.children) applyScope(child);
       };
 
-      const buildPaperCard = (resource: Devcon26Resource): HTMLElement | null => {
+      const buildResourceCard = (resource: Devcon26Resource): HTMLElement | null => {
         const safeUrl = safeResourceUrl(resource.url);
         if (!safeUrl) return null;
 
         const meta = getResourceKindMeta(resource.kind);
-        const item = createScoped('div');
-        item.className = 'paper-card-slot';
-        item.setAttribute('role', 'listitem');
+        const slot = createScoped('div');
+        slot.className = 'resource-slot';
+        slot.setAttribute('role', 'listitem');
 
         const card = createScoped('a');
-        card.className = resource.featured ? 'paper-card is-featured' : 'paper-card';
+        card.className = 'resource-card';
         card.href = safeUrl;
         card.target = '_blank';
         card.rel = 'noopener noreferrer';
 
-        const topRow = createScoped('div');
-        topRow.className = 'paper-card-top';
-
-        const kindPill = createScoped('span');
-        kindPill.className = 'paper-tab-pill';
-        kindPill.style.backgroundColor = meta.bgColor;
-        kindPill.style.color = meta.textColor;
+        const iconWrap = createScoped('span');
+        iconWrap.className = 'resource-icon';
+        iconWrap.style.backgroundColor = meta.bgColor;
+        iconWrap.style.color = meta.textColor;
 
         const icon = createResourceKindIcon(resource.kind);
-        icon.classList.add('paper-tab-icon');
+        icon.classList.add('resource-icon-svg');
         applyScope(icon);
+        iconWrap.append(icon);
 
-        const badgeText = createScoped('span');
-        badgeText.textContent = meta.shortBadge;
+        const body = createScoped('div');
+        body.className = 'resource-body';
 
-        kindPill.append(icon, badgeText);
-        topRow.append(kindPill);
+        const kickerRow = createScoped('div');
+        kickerRow.className = 'resource-kicker-row';
+
+        const kindLabel = createScoped('span');
+        kindLabel.className = 'resource-kind';
+        kindLabel.textContent = meta.shortBadge;
+        kickerRow.append(kindLabel);
+
+        const sourceText = resource.category || resourceDisplayHost(safeUrl);
+        if (sourceText) {
+          const sep = createScoped('span');
+          sep.className = 'resource-sep';
+          sep.setAttribute('aria-hidden', 'true');
+          sep.textContent = '·';
+
+          const source = createScoped('span');
+          source.className = 'resource-source';
+          source.textContent = sourceText;
+          kickerRow.append(sep, source);
+        }
 
         if (resource.featured) {
-          const featuredTag = createScoped('span');
-          featuredTag.className = 'paper-featured-tag';
-          featuredTag.textContent = 'Featured';
-          topRow.append(featuredTag);
+          const featured = createScoped('span');
+          featured.className = 'resource-featured';
+          featured.textContent = 'Featured';
+          kickerRow.append(featured);
         }
 
         const title = createScoped('h3');
-        title.className = 'paper-card-title';
+        title.className = 'resource-title';
         title.textContent = resource.title;
 
-        card.append(topRow, title);
+        body.append(kickerRow, title);
 
         if (resource.description) {
           const desc = createScoped('p');
-          desc.className = 'paper-card-desc';
+          desc.className = 'resource-desc';
           desc.textContent = resource.description;
-          card.append(desc);
+          body.append(desc);
         }
 
-        const foot = createScoped('div');
-        foot.className = 'paper-card-foot';
-
-        const sourceLabel = createScoped('span');
-        sourceLabel.className = 'paper-card-source';
-        sourceLabel.textContent = resource.category || resourceDisplayHost(safeUrl) || meta.label;
-
-        const openCue = createScoped('span');
-        openCue.className = 'paper-card-open';
-        openCue.append('Open ');
+        const action = createScoped('span');
+        action.className = 'resource-open';
+        action.append('Open ');
         const arrow = createScoped('span');
-        arrow.className = 'paper-open-arrow';
+        arrow.className = 'row-arrow';
         arrow.setAttribute('aria-hidden', 'true');
         arrow.textContent = '↗';
-        openCue.append(arrow);
+        action.append(arrow);
 
-        foot.append(sourceLabel, openCue);
-        card.append(foot);
-        item.append(card);
+        card.append(iconWrap, body, action);
+        slot.append(card);
 
-        return item;
+        return slot;
       };
 
       const hydrate = async () => {
@@ -190,13 +172,14 @@ const {
         if (!payload || payload.resources.length === 0) return;
 
         const sorted = sortDevcon26Resources(payload.resources);
-        const topFour = sorted.slice(0, 4);
-        const cards = topFour
-          .map(buildPaperCard)
+        const topItems = sorted.slice(0, 4);
+        const cards = topItems
+          .map(buildResourceCard)
           .filter((node): node is HTMLElement => Boolean(node));
 
         if (!cards.length) return;
 
+        grid.dataset.count = String(cards.length);
         grid.replaceChildren(...cards);
         grid.hidden = false;
         emptyCard.hidden = true;
@@ -219,47 +202,49 @@ const {
 </script>
 
 <style>
+  .resources-strip {
+    width: min(100% - 64px, 1200px);
+    margin-inline: auto;
+  }
+
   .resources-strip--devcon26 {
-    padding-block: 8px 46px;
+    padding-block: 12px 44px;
   }
 
   .resources-strip--home {
-    padding-top: 0;
-    padding-bottom: var(--s7);
+    padding-block: 8px var(--s7, 48px);
   }
 
-  .folder-shell {
-    position: relative;
+  .resources-frame {
+    padding: 18px 22px 20px;
+    border: 1px solid rgb(17 17 17 / 12%);
+    border-radius: 16px;
+    background: rgb(255 255 255 / 72%);
   }
 
-  .folder-tab {
-    position: relative;
-    z-index: 2;
-    display: inline-flex;
+  .resources-bar {
+    display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 10px;
-    margin-bottom: -2px;
-    padding: 9px 18px 10px;
-    border: 2px solid var(--black);
-    border-bottom: 0;
-    border-radius: 12px 12px 0 0;
-    background: #f7e4ad;
-    color: var(--black);
-    font-family: var(--font-body);
-    font-size: var(--text-xs);
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    line-height: 1.2;
-    text-transform: uppercase;
+    justify-content: space-between;
+    gap: 10px 20px;
+    margin-bottom: 14px;
+  }
+
+  .resources-meta {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 9px;
   }
 
   .live-dot {
-    width: 8px;
-    height: 8px;
+    width: 7px;
+    height: 7px;
     flex-shrink: 0;
     border-radius: 50%;
-    background: var(--pink);
-    animation: resource-live-pulse 2.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+    background: var(--pink, #e8117f);
+    animation: resource-live-pulse 2.4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
   }
 
   @keyframes resource-live-pulse {
@@ -268,379 +253,272 @@ const {
       transform: scale(1);
     }
     50% {
-      opacity: 0.45;
-      transform: scale(0.82);
+      opacity: 0.4;
+      transform: scale(0.84);
     }
   }
 
-  .folder-body {
-    position: relative;
-    z-index: 1;
-    padding: clamp(20px, 3vw, 30px);
-    border: 2px solid var(--black);
-    border-radius: 0 var(--r-lg) var(--r-lg) var(--r-lg);
-    background: #fffdf7;
-    box-shadow: var(--shadow-solid-lg);
-  }
-
-  .folder-header {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-end;
-    justify-content: space-between;
-    gap: 14px 24px;
-    padding-bottom: 18px;
-    border-bottom: 1.5px solid var(--border-light);
-  }
-
-  .folder-heading {
-    min-width: 0;
-  }
-
-  .folder-title {
+  .resources-eyebrow {
     margin: 0;
-    color: var(--black);
-    font-family: var(--font-display);
-    font-size: clamp(22px, 2.4vw, 30px);
-    font-weight: 600;
-    letter-spacing: var(--tracking-heading);
-    line-height: 1.15;
-  }
-
-  .folder-subtitle {
-    margin: 6px 0 0;
-    color: var(--text-mid);
-    font-size: var(--text-sm);
-    line-height: 1.5;
-  }
-
-  .folder-header-actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 10px;
-  }
-
-  .folder-count {
-    padding: 5px 10px;
-    border: 2px solid var(--black);
-    border-radius: var(--r-full);
-    background: var(--yellow);
-    color: var(--black);
-    font-size: var(--text-xs);
+    color: var(--text-mid, #474747);
+    font-family: var(--font-body);
+    font-size: 12px;
     font-weight: 700;
-    line-height: 1;
+    letter-spacing: 0.08em;
+    line-height: 1.2;
+    text-transform: uppercase;
   }
 
-  .folder-all-link {
+  .resources-count {
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: rgb(17 17 17 / 6%);
+    color: var(--text-mid, #474747);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.2;
+  }
+
+  .resources-all-link {
     display: inline-flex;
     align-items: center;
-    gap: 8px;
-    min-height: 44px;
-    padding: 9px 16px;
-    border: 2px solid var(--black);
-    border-radius: var(--r-full);
-    background: var(--bg-white);
-    color: var(--black);
-    font-size: var(--text-sm);
-    font-weight: 700;
+    gap: 6px;
+    min-height: 36px;
+    color: var(--black, #111111);
+    font-size: 14px;
+    font-weight: 600;
     line-height: 1.2;
+    text-decoration: none;
     white-space: nowrap;
-    transition: transform 160ms cubic-bezier(0.16, 1, 0.3, 1);
   }
 
-  .folder-all-arrow {
+  .resources-all-arrow,
+  .row-arrow {
     display: inline-block;
     transition: transform 160ms cubic-bezier(0.16, 1, 0.3, 1);
   }
 
-  .folder-all-link:focus-visible,
-  .folder-empty-card:focus-visible,
-  .paper-card:focus-visible {
-    outline: 3px solid var(--pink);
+  .resources-all-link:focus-visible,
+  .resource-fallback-row:focus-visible,
+  .resource-card:focus-visible {
+    outline: 2px solid var(--pink, #e8117f);
     outline-offset: 3px;
   }
 
-  .folder-pocket {
-    margin-top: 20px;
-  }
-
-  .folder-empty-card {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 16px 20px;
-    padding: 18px 20px;
-    border: 2px solid var(--black);
-    border-radius: var(--r-md);
-    background: var(--yellow-bg);
-    color: var(--black);
-    box-shadow: var(--shadow-solid-sm);
-    transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
-  }
-
-  .folder-empty-card[hidden],
-  .folder-grid[hidden],
-  .folder-count[hidden] {
+  .resource-fallback-row[hidden],
+  .resources-list[hidden],
+  .resources-count[hidden] {
     display: none;
   }
 
-  .folder-empty-icon {
-    flex-shrink: 0;
-    width: 44px;
-    height: 44px;
-    display: grid;
-    place-items: center;
-  }
-
-  .folder-empty-icon svg {
-    width: 40px;
-    height: 40px;
-  }
-
-  .folder-empty-copy {
+  .resource-fallback-row {
     display: flex;
-    min-width: 0;
-    flex: 1 1 280px;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 14px 16px;
+    border: 1px solid rgb(17 17 17 / 10%);
+    border-radius: 12px;
+    background: #ffffff;
+    color: var(--black, #111111);
+    text-decoration: none;
+    transition: transform 160ms cubic-bezier(0.16, 1, 0.3, 1), border-color 160ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .fallback-copy {
+    display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: 3px;
+    min-width: 0;
   }
 
-  .folder-empty-badge {
-    align-self: flex-start;
-    padding: 2px 8px;
-    border: 1.5px solid var(--black);
-    border-radius: var(--r-sm);
-    background: var(--yellow);
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-  }
-
-  .folder-empty-headline {
+  .fallback-title {
     font-family: var(--font-display);
-    font-size: clamp(17px, 1.8vw, 20px);
+    font-size: 16px;
     font-weight: 600;
     line-height: 1.25;
-    color: var(--black);
   }
 
-  .folder-empty-note {
-    color: var(--text-mid);
-    font-size: var(--text-sm);
+  .fallback-note {
+    color: var(--text-mid, #555555);
+    font-size: 14px;
     line-height: 1.45;
   }
 
-  .folder-empty-cta {
+  .fallback-cta {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    margin-left: auto;
-    padding: 10px 16px;
-    border: 2px solid var(--black);
-    border-radius: var(--r-full);
-    background: var(--yellow);
-    color: var(--black);
-    font-size: var(--text-sm);
-    font-weight: 700;
+    gap: 5px;
+    flex-shrink: 0;
+    color: var(--pink, #e8117f);
+    font-size: 14px;
+    font-weight: 600;
     white-space: nowrap;
   }
 
-  .folder-grid {
+  .resources-list {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 16px;
-    padding-bottom: 6px;
-  }
-
-  .paper-card-slot {
-    min-width: 0;
-    display: flex;
-  }
-
-  .paper-card {
-    position: relative;
-    isolation: isolate;
-    display: flex;
-    width: 100%;
-    min-width: 0;
-    flex-direction: column;
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
     gap: 10px;
-    padding: 14px 16px 15px;
-    border: 2px solid var(--black);
-    border-radius: var(--r-md);
-    background: var(--bg-white);
-    color: var(--black);
-    transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
   }
 
-  .paper-card::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    border: 2px solid var(--black);
-    border-radius: inherit;
-    background: #f7e4ad;
-    transform: translate(4px, 4px);
-    opacity: 0.95;
-    pointer-events: none;
-    transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), opacity 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  .resources-list[data-count='1'] {
+    grid-template-columns: minmax(0, 1fr);
   }
 
-  .paper-card.is-featured::before {
-    background: var(--yellow);
+  .resource-slot {
+    min-width: 0;
   }
 
-  .paper-card:active {
-    transform: translate(1px, 1px) scale(0.985);
-  }
-
-  .paper-card-top {
+  .resource-card {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 8px;
+    gap: 14px;
+    height: 100%;
+    padding: 14px 16px;
+    border: 1px solid rgb(17 17 17 / 10%);
+    border-radius: 12px;
+    background: #ffffff;
+    color: var(--black, #111111);
+    text-decoration: none;
+    transition: transform 160ms cubic-bezier(0.16, 1, 0.3, 1), border-color 160ms cubic-bezier(0.16, 1, 0.3, 1);
   }
 
-  .paper-tab-pill {
+  .resource-icon {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    padding: 3px 9px;
-    border: 1.5px solid var(--black);
-    border-radius: var(--r-sm);
-    font-size: 12px;
-    font-weight: 700;
-    line-height: 1.2;
-    letter-spacing: 0.02em;
-  }
-
-  .paper-tab-icon {
-    width: 14px;
-    height: 14px;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
     flex-shrink: 0;
+    border-radius: 10px;
   }
 
-  .paper-featured-tag {
-    padding: 2px 7px;
-    border: 1.5px solid var(--black);
-    border-radius: var(--r-full);
-    background: var(--yellow);
-    color: var(--black);
-    font-size: 11px;
-    font-weight: 700;
+  .resource-icon-svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .resource-body {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .resource-kicker-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    color: var(--text-mid, #595959);
+    font-size: 12px;
+    font-weight: 600;
     line-height: 1.2;
   }
 
-  .paper-card-title {
-    margin: 2px 0 0;
-    font-family: var(--font-display);
-    font-size: 17px;
-    font-weight: 600;
-    line-height: 1.28;
-    color: var(--black);
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    overflow: hidden;
+  .resource-sep {
+    opacity: 0.45;
   }
 
-  .paper-card-desc {
-    margin: 0;
-    color: var(--text-mid);
-    font-size: var(--text-xs);
-    line-height: 1.48;
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
+  .resource-source {
     overflow: hidden;
-  }
-
-  .paper-card-foot {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    margin-top: auto;
-    padding-top: 8px;
-    border-top: 1px solid var(--border-light);
-    font-size: 12px;
-    font-weight: 700;
-  }
-
-  .paper-card-source {
-    min-width: 0;
-    overflow: hidden;
-    color: var(--text-muted);
-    font-weight: 600;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
-  .paper-card-open {
-    flex-shrink: 0;
-    color: var(--pink);
+  .resource-featured {
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: rgb(232 17 127 / 10%);
+    color: var(--pink, #e8117f);
+    font-size: 11px;
+    font-weight: 700;
+  }
+
+  .resource-title {
+    margin: 0;
+    color: var(--black, #111111);
+    font-family: var(--font-display);
+    font-size: 16px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    line-height: 1.3;
+    overflow: hidden;
+    text-overflow: ellipsis;
     white-space: nowrap;
   }
 
-  .paper-open-arrow {
-    display: inline-block;
-    transition: transform 160ms cubic-bezier(0.16, 1, 0.3, 1);
+  .resource-desc {
+    margin: 0;
+    color: var(--text-mid, #555555);
+    font-size: 13px;
+    line-height: 1.45;
+    display: -webkit-box;
+    -webkit-line-clamp: 1;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .resource-open {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+    color: var(--pink, #e8117f);
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .resources-all-link:active,
+  .resource-fallback-row:active,
+  .resource-card:active {
+    transform: scale(0.985);
   }
 
   @media (hover: hover) and (pointer: fine) {
-    .folder-all-link:hover {
-      transform: translate(-2px, -2px);
+    .resources-all-link:hover {
+      color: var(--pink, #e8117f);
     }
 
-    .folder-all-link:hover .folder-all-arrow {
+    .resources-all-link:hover .resources-all-arrow {
       transform: translateX(3px);
     }
 
-    .folder-empty-card:hover {
-      transform: translate(-2px, -3px);
+    .resource-fallback-row:hover,
+    .resource-card:hover {
+      border-color: rgb(17 17 17 / 28%);
+      transform: translateY(-2px);
     }
 
-    .paper-card:hover {
-      transform: translate(-2px, -5px);
-    }
-
-    .paper-card:hover::before {
-      transform: translate(6px, 9px);
-      opacity: 1;
-    }
-
-    .paper-card:hover .paper-open-arrow {
+    .resource-fallback-row:hover .row-arrow,
+    .resource-card:hover .row-arrow {
       transform: translate(2px, -2px);
     }
   }
 
-  @media (max-width: 1023px) {
-    .folder-grid {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-  }
-
-  @media (max-width: 640px) {
-    .resources-strip--devcon26 {
-      padding-block: 4px 36px;
+  @media (max-width: 768px) {
+    .resources-strip {
+      width: min(100% - 32px, 1200px);
     }
 
-    .folder-grid {
-      grid-template-columns: minmax(0, 1fr);
+    .resources-frame {
+      padding: 16px;
     }
 
-    .folder-empty-cta {
-      width: 100%;
-      justify-content: center;
-      margin-left: 0;
+    .resource-fallback-row {
+      flex-direction: column;
+      align-items: flex-start;
     }
 
-    .folder-header-actions {
-      width: 100%;
-      justify-content: space-between;
+    .resource-card {
+      align-items: flex-start;
+    }
+
+    .resource-title {
+      white-space: normal;
     }
   }
 
@@ -649,18 +527,22 @@ const {
       animation: none;
     }
 
-    .folder-all-link,
-    .folder-all-arrow,
-    .folder-empty-card,
-    .paper-card,
-    .paper-card::before,
-    .paper-open-arrow {
+    .resources-all-arrow,
+    .row-arrow,
+    .resource-fallback-row,
+    .resource-card {
       transition: none;
-      transform: none !important;
     }
 
-    .paper-card::before {
-      transform: translate(4px, 4px) !important;
+    .resources-all-link:hover .resources-all-arrow,
+    .resource-fallback-row:hover,
+    .resource-card:hover,
+    .resource-fallback-row:hover .row-arrow,
+    .resource-card:hover .row-arrow,
+    .resources-all-link:active,
+    .resource-fallback-row:active,
+    .resource-card:active {
+      transform: none;
     }
   }
 </style>

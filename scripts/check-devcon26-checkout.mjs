@@ -691,7 +691,7 @@ assert.ok(!html.includes('ticket-checkout-dialog'), 'The landing page no longer 
 
 assert.ok(homeHtml.includes('href="/devcon26/"'), 'Homepage DevCon26 actions lead to the conference page');
 assert.ok(html.includes('Concluded') && html.includes('Ticket sales closed'), 'Concluded landing page shows that ticket sales are closed');
-assert.ok(html.includes('Date to be confirmed'), 'Concluded landing page notes next edition date is TBC');
+assert.ok(html.includes('date to be confirmed'), 'Concluded landing page notes next edition date is TBC');
 assert.ok(html.includes('href="/devcon26/resources"'), 'Concluded landing page links to resources');
 assert.ok(!html.includes('href="/devcon26/checkout/"'), 'Concluded landing page does not link to ticket checkout');
 assert.ok(!html.includes('data-ticket-checkout='), 'Legacy group ticket sales are not advertised');

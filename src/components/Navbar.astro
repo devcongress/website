@@ -8,14 +8,7 @@ const { slackUrl, donationPath } = Astro.props;
 const conference = Astro.url.pathname === '/devcon26' || Astro.url.pathname.startsWith('/devcon26/');
 const currentPath = Astro.url.pathname.replace(/\/$/, '') || '/';
 const guardNavigation = currentPath === '/events/submit';
-const links = conference ? [
-  { href: '/devcon26/#about', label: 'About' },
-  { href: '/devcon26/#the-day', label: 'The day' },
-  { href: '/devcon26/#speakers', label: 'Speakers' },
-  { href: '/devcon26/#tickets', label: 'Next year' },
-  { href: '/devcon26/#faqs', label: 'FAQs' },
-  { href: '/devcon26/resources', label: 'Resources' },
-] : [
+const links = conference ? [] : [
   { href: '/#community', label: 'Community' },
   { href: 'https://connect.devcongress.org/', label: 'Connect' },
   { href: '/#programs', label: 'Programs' },

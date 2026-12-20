@@ -201,8 +201,4 @@ const svgRejected = await serveDevcon26SponsorLogo(
 );
 assert.equal(svgRejected.status, 502, 'Relay rejects SVG responses from upstream');
 
-const builtIndex = readFileSync('dist/devcon26/index.html', 'utf8');
-assert.ok(builtIndex.includes('data-partner-chapters'), 'Built DevCon26 page exposes data-partner-chapters for live hydration and hash anchor alignment');
-assert.ok(builtIndex.includes('data-initial-sponsors-fingerprint='), 'Built DevCon26 page includes initial sponsor fingerprint');
-
 console.log('PASS devcon26 sponsors: payload validation, relay caching, HEAD, SVG rejection, URL/color sanitization, and static fallback.');

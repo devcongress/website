@@ -37,14 +37,13 @@ const colorClass: Record<string, string> = {
       <div class="hero-copy">
         <span class="eyebrow">{hero.eyebrow}</span>
         <h1 class="heading-display hero-headline">{headlinePrefix}{highlightGrowth && <span class="growth-accent" data-growth-accent>grow.<svg viewBox="0 0 160 16" fill="none" aria-hidden="true" focusable="false"><path d="M5 8 Q76 1 155 10" stroke="currentColor" stroke-width="4" stroke-linecap="round" /></svg></span>}</h1>
-        <p class="hero-invitation">We connect all year. This December, we come together at <strong>DevCon26.</strong></p>
+        <p class="hero-invitation">We connect all year. <strong>DevCon26</strong> is a wrap — look forward to next year.</p>
         <div class="hero-conference-meta">
-          <time datetime="2026-12-19">19 December 2026</time>
-          <p>Accra Digital Center</p>
+          <p>Next edition date to be confirmed</p>
         </div>
         <div class="hero-ctas">
           <a
-            href="/devcon26/#tickets"
+            href="/devcon26/"
             class={`btn ${colorClass[hero.cta_primary.color]} btn-hero`}
           >
             {hero.cta_primary.text} <span aria-hidden="true">↗</span>

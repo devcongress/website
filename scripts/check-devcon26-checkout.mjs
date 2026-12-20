@@ -689,9 +689,9 @@ const checkoutHtml = readFileSync(root + '/dist/devcon26/checkout/index.html', '
 
 assert.ok(!html.includes('ticket-checkout-dialog'), 'The landing page no longer contains a checkout modal');
 
-assert.ok(homeHtml.includes('href="/devcon26/#tickets"'), 'Homepage ticket actions lead to the conference registration section');
-assert.ok(html.includes('id="tickets"') && html.includes('GH₵150'), 'Registration section explains the individual ticket price');
-assert.ok(html.includes('href="/devcon26/checkout/"'), 'Registration section continues to ticket checkout');
+assert.ok(homeHtml.includes('href="/devcon26/"'), 'Homepage DevCon26 actions lead to the conference page');
+assert.ok(html.includes('id="tickets"') && html.includes('Tickets closed'), 'Registration section shows that ticket sales are closed');
+assert.ok(!html.includes('href="/devcon26/checkout/"'), 'Concluded landing page does not link to ticket checkout');
 assert.ok(html.includes('href="/devcon26/speak/"'), 'The landing page links the annual conference CFP');
 assert.ok(!html.includes('data-ticket-checkout='), 'Legacy group ticket sales are not advertised');
 assert.ok(checkoutHtml.includes('data-flexible-checkout'), 'Checkout uses the flexible individual-ticket flow');

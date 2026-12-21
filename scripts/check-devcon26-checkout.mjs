@@ -689,10 +689,11 @@ const checkoutHtml = readFileSync(root + '/dist/devcon26/checkout/index.html', '
 
 assert.ok(!html.includes('ticket-checkout-dialog'), 'The landing page no longer contains a checkout modal');
 
-assert.ok(homeHtml.includes('href="/devcon26/#tickets"'), 'Homepage ticket actions lead to the conference registration section');
-assert.ok(html.includes('id="tickets"') && html.includes('GH₵150'), 'Registration section explains the individual ticket price');
-assert.ok(html.includes('href="/devcon26/checkout/"'), 'Registration section continues to ticket checkout');
-assert.ok(html.includes('href="/devcon26/speak/"'), 'The landing page links the annual conference CFP');
+assert.ok(homeHtml.includes('href="/devcon26/"'), 'Homepage DevCon26 actions lead to the conference page');
+assert.ok(html.includes('Concluded') && html.includes('Ticket sales closed'), 'Concluded landing page shows that ticket sales are closed');
+assert.ok(html.includes('date to be confirmed'), 'Concluded landing page notes next edition date is TBC');
+assert.ok(html.includes('href="/devcon26/resources"'), 'Concluded landing page links to resources');
+assert.ok(!html.includes('href="/devcon26/checkout/"'), 'Concluded landing page does not link to ticket checkout');
 assert.ok(!html.includes('data-ticket-checkout='), 'Legacy group ticket sales are not advertised');
 assert.ok(checkoutHtml.includes('data-flexible-checkout'), 'Checkout uses the flexible individual-ticket flow');
 assert.ok(checkoutHtml.includes('noindex, nofollow'));
@@ -713,150 +714,9 @@ const checkoutStyles = readFileSync(root + '/src/styles/devcon26-flexible-checko
 assert.ok(checkoutStyles.includes(':focus-visible'), 'Keyboard focus remains visible');
 
 assert.ok(!html.includes('partner-symbol'), 'The decorative pink plus signs are removed');
-
-assert.equal((sponsorSection.match(/<li class="partner-tile\b/g) || []).length, 10);
-assert.equal((sponsorSection.match(/<li class="partner-tile is-sponsor"/g) || []).length, 6);
-assert.ok(!sponsorSection.includes('AmaliTech') && !sponsorSection.includes('https://amalitech.com'));
-assert.ok(!sponsorSection.includes('/images/partners/amalitech.png'));
-assert.ok(sponsorSection.includes('Paystack') && sponsorSection.includes('https://paystack.com/'));
-assert.ok(sponsorSection.includes('WeWire') && sponsorSection.includes('https://www.wewire.com/'));
-assert.ok(sponsorSection.includes('Ghana Digital Centres Limited') && sponsorSection.includes('https://www.gdcl.gov.gh'));
-assert.ok(sponsorSection.includes('Dekka') && sponsorSection.includes('/images/partners/dekka.png'));
-assert.ok(sponsorSection.includes('Relu Interactives') && sponsorSection.includes('/images/partners/reluinteractives.svg') && sponsorSection.includes('background-color:#000000'));
-assert.ok(sponsorSection.includes('Appyl') && sponsorSection.includes('https://appyl.ai') && sponsorSection.includes('/images/partners/appyl.png') && sponsorSection.includes('background-color:#F2F0EA'));
-assert.ok(sponsorSection.includes('Kweku Tech Media') && sponsorSection.includes('https://kweku.tech'));
-assert.ok(sponsorSection.includes('Slightly Techie') && sponsorSection.includes('https://www.slightlytechie.com/'));
-assert.ok(sponsorSection.includes('Developers in Vogue') && sponsorSection.includes('https://developersinvogue.org/'));
-assert.ok(sponsorSection.includes('Everything Open Source') && sponsorSection.includes('https://everythingopensource.org/'));
-assert.ok(sponsorSection.includes('/images/partners/wewire.png'));
-assert.ok(sponsorSection.includes('/images/partners/ghana-digital-centres.png'));
-if (pastSponsorsSection) {
-  assert.ok(!pastSponsorsSection.includes('AmaliTech'));
-  assert.ok(pastSponsorsSection.includes('Paystack'), 'Paystack remains in its historical sponsor listing');
-} else {
-  assert.equal(pastSponsorsIndex, -1, 'Past sponsors section is hidden for now');
-}
-const packagePlans = [...sponsorSection.matchAll(/<article\b[^>]*class="package-plan"[^>]*>([\s\S]*?)<\/article>/g)];
-
-assert.equal(packagePlans.length, 6);
-assert.ok(sponsorSection.includes('class="package-grid"'), 'Packages have one compact comparison grid');
-assert.ok(!sponsorSection.includes('package-band'), 'The tall alternating package rows are removed');
-assert.ok(!sponsorSection.includes('View package details'), 'The PDF is the full package details reference');
-assert.ok(!sponsorSection.includes('package-disclosure'), 'Package disclosures are removed');
-assert.ok(sponsorSection.includes('PDF · Full benefits and terms'));
-
-for (const [, plan] of packagePlans) {
-  const highlights = plan.match(/<ul\b[^>]*class="package-highlights"[^>]*>([\s\S]*?)<\/ul>/)?.[1];
-
-  assert.equal((highlights?.match(/<li\b/g) || []).length, 3, 'Each package has three concise highlights');
-  assert.ok(!plan.includes('<details'), 'Cards contain no package details accordion');
-  assert.ok(!plan.includes('data-sponsorship-mark'), 'Comparison cards have no decorative illustrations');
-  assert.equal((plan.match(/class="package-family"/g) || []).length, 1, 'Each package has one visible family tag');
-  assert.equal((plan.match(/class="package-tier"/g) || []).length, 1, 'Each package has one clear tier name');
-  assert.ok(!plan.includes('package-pass-count'), 'Pass allocation is plain visible text, not a badge');
-  assert.ok(plan.includes('class="package-qualification"'), 'A short qualification is always visible');
-  assert.equal((plan.match(/class="package-enquiry"/g) || []).length, 1, 'Each package has one direct enquiry action');
-  assert.ok(!plan.includes('sponsorship-packages.pdf'), 'The shared PDF download stays outside the cards');
-  assert.ok(!plan.includes('<img'), 'Individual package photographs are removed');
-}
-assert.equal((sponsorSection.match(/mailto:events@devcongress.org/g) || []).length, 7);
-assert.ok(!sponsorSection.includes('Become a sponsor'), 'The redundant generic sponsorship action is removed');
-assert.ok(sponsorSection.includes('Discuss a custom partnership'), 'The custom-partnership option remains available');
-assert.ok(sponsorSection.includes('Kweku Tech Media'));
-assert.ok(!sponsorSection.includes('Fido Credit'));
-assert.ok(!sponsorSection.includes('MEST Africa'));
-
-const expectedPackages = [
-  ['contributor', 'Community Contributor', 'GHS 5,000', '2 conference passes'],
-  ['collaborator', 'Community Collaborator', 'GHS 10,000', '4 conference passes'],
-  ['builder', 'Community Builder', 'GHS 20,000', '6 conference passes'],
-  ['catalyst', 'Community Catalyst', 'GHS 30,000', '8 conference passes'],
-  ['champion', 'Community Champion', 'GHS 50,000', '10 conference passes'],
-  ['title', 'Title Partner', 'GHS 70,000+', 'Conference passes tailored to your partnership'],
-];
-
-function plainText(markup = '') {
-  return markup.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
-}
-
-for (const [id, name, price, passes] of expectedPackages) {
-  const plan = packagePlans.find(([article]) => article.includes('aria-labelledby="package-' + id + '"'))?.[1];
-
-  assert.ok(plan, id);
-  const heading = plan.match(/<h4\b[^>]*>([\s\S]*?)<\/h4>/)?.[1];
-
-  assert.equal(plainText(heading), name, 'The full tier name stays visible and accessible');
-  assert.ok(!heading.includes('sr-only'), 'No part of the package name is hidden');
-  assert.ok(!heading.includes('aria-hidden'), 'The family tag remains part of the accessible heading');
-
-  const family = heading.match(/<span\b[^>]*class="package-family"[^>]*>([\s\S]*?)<\/span>/)?.[1];
-  const tier = heading.match(/<span\b[^>]*class="package-tier"[^>]*>([\s\S]*?)<\/span>/)?.[1];
-
-  assert.equal(plainText(family), id === 'title' ? 'Title' : 'Community', 'The family label is shown as a tag');
-  assert.equal(plainText(tier), name.replace(/^(Community|Title) /, ''), 'The tier name does not repeat the family label');
-
-  assert.equal(plainText(plan.match(/<p\b[^>]*class="package-price"[^>]*>([\s\S]*?)<\/p>/)?.[1]), price, 'Split currency and value keep the exact price');
-  const visiblePasses = plan.match(/<p\b[^>]*class="package-passes"[^>]*>([\s\S]*?)<\/p>/)?.[1];
-
-  assert.equal(plainText(visiblePasses), passes, 'Full pass allocation stays visible and accessible');
-  assert.ok(!visiblePasses.includes('sr-only') && !visiblePasses.includes('aria-hidden'), 'Allocation has no hidden duplicate');
-  assert.ok(plan.includes(encodeURIComponent('DevCon26 ' + name + ' sponsorship enquiry')), 'The mail subject identifies the full package');
-
-  const enquiry = plan.match(/<a\b[^>]*class="package-enquiry"[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/);
-
-  assert.ok(enquiry, 'Each package has a mailto action');
-  assert.ok(enquiry[2].includes('Choose this package'), 'The action selects the published package');
-  assert.ok(!enquiry[2].includes('Discuss this package'), 'The action does not imply negotiating the package');
-
-  const mailto = new URL(enquiry[1].replaceAll('&amp;', '&'));
-  const expectedBody = [
-    'Hi DevCongress team,',
-    '',
-    'We would like to proceed with the ' + name + ' sponsorship package at ' + price + '.',
-    '',
-    'Organisation: [Organisation name]',
-    'Contact name: [Your name]',
-    '',
-    'Please share the next steps to confirm our sponsorship.',
-  ].join('\r\n');
-
-  assert.equal(mailto.protocol, 'mailto:');
-  assert.equal(mailto.pathname, 'events@devcongress.org');
-  assert.equal(mailto.searchParams.get('subject'), 'DevCon26 ' + name + ' sponsorship enquiry');
-  assert.equal(mailto.searchParams.get('body'), expectedBody, 'The draft identifies the exact package and price, with editable contact placeholders');
-  assert.deepEqual([...mailto.searchParams.keys()], ['subject', 'body'], 'The link only prefills a draft');
-}
-
-for (const qualification of [
-  'No exhibition, speaking, or dedicated activations.',
-  'No exhibition or stage opportunities.',
-  'Speaking and programme opportunities require DevCongress approval.',
-  'Programme opportunities require DevCongress approval.',
-  'Exhibition space and passes replace the previous tier’s allocation.',
-  'Exclusivity is limited to the agreed category at this sponsorship level.',
-  'Benefits are agreed individually.',
-]) {
-  assert.ok(sponsorSection.includes(qualification), qualification);
-}
-
-if (pastSponsorsSection) {
-  const historical = html.slice(html.indexOf('<section class="past-sponsors-section'), html.indexOf('</main>'));
-  const historicalNames = ['Fido Credit', 'Kweku Tech Media', 'MEST Africa', 'Old Mutual Insurance Ltd.', 'Paystack', 'UNICEF Ghana'];
-  let position = -1;
-
-  for (const name of historicalNames) {
-    const next = historical.indexOf(name, position + 1);
-
-    assert.ok(next > position, name);
-    position = next;
-  }
-
-  assert.ok(html.indexOf('<section id="faqs"') < html.indexOf('<section class="past-sponsors-section'));
-}
-assert.ok(html.includes('download="DevCon26 Sponsorship Packages.pdf"'));
 assert.ok(html.includes('19 December 2026'));
-assert.ok(html.includes('08:00 AM GMT'));
-assert.match(homeHtml, /<div class="hero-conference-meta"[^>]*>[\s\S]*?<time datetime="2026-12-19"[^>]*>19 December 2026<\/time>/, 'Homepage hero publishes the confirmed DevCon26 date');
+assert.ok(html.includes('Accra Digital Center'));
+assert.ok(homeHtml.includes('Next edition date to be confirmed'), 'Homepage hero notes next edition date is TBC');
 assert.ok(!/keynote|700 attendees/i.test(html));
 
 const confirmationSource = readFileSync(root + '/src/pages/devcon26/payment-confirmation.astro', 'utf8');

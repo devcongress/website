@@ -8,14 +8,7 @@ const { slackUrl, donationPath } = Astro.props;
 const conference = Astro.url.pathname === '/devcon26' || Astro.url.pathname.startsWith('/devcon26/');
 const currentPath = Astro.url.pathname.replace(/\/$/, '') || '/';
 const guardNavigation = currentPath === '/events/submit';
-const links = conference ? [
-  { href: '/devcon26/#about', label: 'About' },
-  { href: '/devcon26/#the-day', label: 'The day' },
-  { href: '/devcon26/#speakers', label: 'Speakers' },
-  { href: '/devcon26/#tickets', label: 'Tickets' },
-  { href: '/devcon26/#faqs', label: 'FAQs' },
-  { href: '/devcon26/resources', label: 'Resources' },
-] : [
+const links = conference ? [] : [
   { href: '/#community', label: 'Community' },
   { href: 'https://connect.devcongress.org/', label: 'Connect' },
   { href: '/#programs', label: 'Programs' },
@@ -26,7 +19,7 @@ const links = conference ? [
 
 <header class="navbar" data-site-navbar>
   <div class="container navbar-inner">
-    <a href={conference ? "/devcon26/" : "/"} class="navbar-logo" aria-label={conference ? "DevCon26 home" : "DevCongress home"} data-confirm-navigation={guardNavigation || undefined}>
+    <a href="/" class="navbar-logo" aria-label="DevCongress home" data-confirm-navigation={guardNavigation || undefined}>
       <img src="/images/logo.png" alt="DevCongress" height="32" />
     </a>
     <nav class="navbar-links" aria-label={conference ? 'DevCon26 sections' : 'Primary'}>
@@ -50,7 +43,7 @@ const links = conference ? [
       ))}
     </nav>
     <div class="mobile-actions">
-      {conference && <a href="/devcon26/#tickets" class="nav-button nav-tickets">Buy tickets</a>}
+      {conference && <a href="/devcon26/resources" class="nav-button nav-tickets">Resources</a>}
       <a href={donationPath} class="nav-button nav-support">Support the community</a>
       <a href={slackUrl} target="_blank" rel="noopener noreferrer" class="nav-button nav-slack">Join Slack</a>
     </div>

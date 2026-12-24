@@ -1,5 +1,15 @@
 /// <reference types="@cloudflare/workers-types" />
 
+import { DEVCON_EDITIONS_RELAY_PATH } from './lib/devcon-editions';
+import {
+  serveDevconEditionMerch,
+  serveDevconEditionMerchImage,
+  serveDevconEditionResources,
+  serveDevconEditionSpeakerPhoto,
+  serveDevconEditionSpeakers,
+  serveDevconEditionSpeakerSlide,
+  serveDevconEditions,
+} from './lib/devcon-editions-relay';
 import { ATTENDANCE_RELAY_PATH } from './lib/devcon26-attendance-counter';
 import { serveAttendanceCounter } from './lib/devcon26-attendance-relay';
 import {
@@ -40,6 +50,17 @@ interface Env {
 }
 
 const EVENT_ROUTE = /^\/events\/([a-zA-Z0-9][a-zA-Z0-9_-]{0,239})\/?$/;
+const DEVCON_EDITION_ROUTE = /^\/devcon\/(\d{4})\/?$/;
+const DEVCON26_MERCH_CHECKOUT_PATHS = new Set(['/devcon/2026/merch/checkout', '/devcon/2026/merch/checkout/']);
+const DEVCON26_MERCH_CONFIRMATION_PATHS = new Set(['/devcon/2026/merch/confirmation', '/devcon/2026/merch/confirmation/']);
+const DEVCON_EDITION_SPEAKERS_RELAY_ROUTE = /^\/devcon\/api\/(\d{4})\/speakers\/?$/;
+const DEVCON_EDITION_SPEAKER_PHOTO_RELAY_ROUTE = /^\/devcon\/api\/(\d{4})\/speakers\/([0-9a-fA-F-]{36})\/photo\/?$/;
+const DEVCON_EDITION_SPEAKER_SLIDE_RELAY_ROUTE = /^\/devcon\/api\/(\d{4})\/speakers\/([0-9a-fA-F-]{36})\/slides\/([0-9a-fA-F-]{36})\/?$/;
+const DEVCON_EDITION_RESOURCES_RELAY_ROUTE = /^\/devcon\/api\/(\d{4})\/resources\/?$/;
+const DEVCON_EDITION_MERCH_RELAY_ROUTE = /^\/devcon\/api\/(\d{4})\/merch\/?$/;
+const DEVCON_EDITION_MERCH_IMAGE_RELAY_ROUTE = /^\/devcon\/api\/(\d{4})\/merch\/([a-z0-9][a-z0-9_-]{0,63})\/image\/?$/;
+const DEVCON_EDITION_SHELL_PATH = '/devcon/edition/';
+const DEVCON26_ROOT_PATHS = new Set(['/devcon26', '/devcon26/']);
 const SPEAKER_PHOTO_RELAY_ROUTE = /^\/devcon26\/api\/speakers\/([0-9a-fA-F-]{36})\/photo\/?$/;
 const PROGRAMME_SPEAKER_PHOTO_RELAY_ROUTE = /^\/devcon26\/api\/programme\/speakers\/([^/]{1,128})\/photo\/?$/;
 const SPONSOR_LOGO_RELAY_ROUTE = /^\/devcon26\/api\/sponsors\/([a-z0-9][a-z0-9_-]{0,63})\/logo\/?$/;
@@ -64,6 +85,76 @@ const READINESS_CACHE_MARKER = '1';
 export default {
   async fetch(request: Request, env: Env, context: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
+
+    if (url.pathname === DEVCON_EDITIONS_RELAY_PATH) {
+      if (!isReadableMethod(request.method)) return methodNotAllowed();
+      return serveDevconEditions(request);
+    }
+
+    const devconSpeakersMatch = url.pathname.match(DEVCON_EDITION_SPEAKERS_RELAY_ROUTE);
+    if (devconSpeakersMatch) {
+      if (!isReadableMethod(request.method)) return methodNotAllowed();
+      return serveDevconEditionSpeakers(request, devconSpeakersMatch[1]);
+    }
+
+    const devconSpeakerPhotoMatch = url.pathname.match(DEVCON_EDITION_SPEAKER_PHOTO_RELAY_ROUTE);
+    if (devconSpeakerPhotoMatch) {
+      if (!isReadableMethod(request.method)) return methodNotAllowed();
+      return serveDevconEditionSpeakerPhoto(request, devconSpeakerPhotoMatch[1], devconSpeakerPhotoMatch[2]);
+    }
+
+    const devconSpeakerSlideMatch = url.pathname.match(DEVCON_EDITION_SPEAKER_SLIDE_RELAY_ROUTE);
+    if (devconSpeakerSlideMatch) {
+      if (!isReadableMethod(request.method)) return methodNotAllowed();
+      return serveDevconEditionSpeakerSlide(
+        request,
+        devconSpeakerSlideMatch[1],
+        devconSpeakerSlideMatch[2],
+        devconSpeakerSlideMatch[3],
+      );
+    }
+
+    const devconResourcesMatch = url.pathname.match(DEVCON_EDITION_RESOURCES_RELAY_ROUTE);
+    if (devconResourcesMatch) {
+      if (!isReadableMethod(request.method)) return methodNotAllowed();
+      return serveDevconEditionResources(request, devconResourcesMatch[1]);
+    }
+
+    const devconMerchMatch = url.pathname.match(DEVCON_EDITION_MERCH_RELAY_ROUTE);
+    if (devconMerchMatch) {
+      if (!isReadableMethod(request.method)) return methodNotAllowed();
+      return serveDevconEditionMerch(request, devconMerchMatch[1]);
+    }
+
+    const devconMerchImageMatch = url.pathname.match(DEVCON_EDITION_MERCH_IMAGE_RELAY_ROUTE);
+    if (devconMerchImageMatch) {
+      if (!isReadableMethod(request.method)) return methodNotAllowed();
+      return serveDevconEditionMerchImage(request, devconMerchImageMatch[1], devconMerchImageMatch[2]);
+    }
+
+    if (DEVCON26_ROOT_PATHS.has(url.pathname)) {
+      return Response.redirect(new URL('/devcon/2026', url), 302);
+    }
+
+    if (DEVCON26_MERCH_CHECKOUT_PATHS.has(url.pathname)) {
+      if (!isReadableMethod(request.method)) return methodNotAllowed();
+      const shellUrl = new URL('/devcon26/merch/checkout/', url);
+      shellUrl.search = url.search;
+      return env.ASSETS.fetch(new Request(shellUrl.toString(), request));
+    }
+
+    if (DEVCON26_MERCH_CONFIRMATION_PATHS.has(url.pathname)) {
+      if (!isReadableMethod(request.method)) return methodNotAllowed();
+      const shellUrl = new URL('/devcon26/merch/confirmation/', url);
+      shellUrl.search = url.search;
+      return env.ASSETS.fetch(new Request(shellUrl.toString(), request));
+    }
+
+    if (DEVCON_EDITION_ROUTE.test(url.pathname)) {
+      if (!isReadableMethod(request.method)) return methodNotAllowed();
+      const shellUrl = new URL(DEVCON_EDITION_SHELL_PATH, url);
+      return env.ASSETS.fetch(new Request(shellUrl.toString(), request));
+    }
 
     if (url.pathname === PROGRAMME_RELAY_PATH) {
       if (!WEBSITE_PREVIEW_HOST.test(url.hostname)) return notFound();

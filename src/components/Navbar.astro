@@ -13,18 +13,23 @@ const links = conference ? [] : [
   { href: 'https://connect.devcongress.org/', label: 'Connect' },
   { href: '/#programs', label: 'Programs' },
   { href: '/#events', label: 'Events' },
-  { href: '/devcon26/', label: 'DevCon26' },
+  { href: '/devcon/', label: 'DevCon' },
 ];
+const isLinkCurrent = (href: string) => {
+  const normalized = href.replace(/\/$/, '') || '/';
+  if (normalized === '/devcon') return currentPath === '/devcon' || currentPath.startsWith('/devcon/');
+  return currentPath === normalized;
+};
 ---
 
 <header class="navbar" data-site-navbar>
   <div class="container navbar-inner">
     <a href="/" class="navbar-logo" aria-label="DevCongress home" data-confirm-navigation={guardNavigation || undefined}>
-      <img src="/images/logo.png" alt="DevCongress" height="32" />
+      <img src="/images/logo.png" alt="DevCongress" width="252" height="40" decoding="async" fetchpriority="high" />
     </a>
     <nav class="navbar-links" aria-label={conference ? 'DevCon26 sections' : 'Primary'}>
       {links.map((link) => (
-        <a href={link.href} aria-current={currentPath === link.href.replace(/\/$/, '') ? 'page' : undefined} data-confirm-navigation={guardNavigation || undefined}><span class="nav-link-label">{link.label}</span></a>
+        <a href={link.href} aria-current={isLinkCurrent(link.href) ? 'page' : undefined} data-confirm-navigation={guardNavigation || undefined}><span class="nav-link-label">{link.label}</span></a>
       ))}
     </nav>
     <div class="navbar-actions">
@@ -39,7 +44,7 @@ const links = conference ? [] : [
   <div class="mobile-menu" id="site-mobile-menu" aria-hidden="true" inert>
     <nav aria-label={conference ? 'DevCon26 mobile sections' : 'Mobile navigation'}>
       {links.map((link) => (
-        <a href={link.href} aria-current={currentPath === link.href.replace(/\/$/, '') ? 'page' : undefined} data-confirm-navigation={guardNavigation || undefined}><span class="nav-link-label">{link.label}</span>{!link.href.includes('#') && <span aria-hidden="true">↗</span>}</a>
+        <a href={link.href} aria-current={isLinkCurrent(link.href) ? 'page' : undefined} data-confirm-navigation={guardNavigation || undefined}><span class="nav-link-label">{link.label}</span>{!link.href.includes('#') && <span aria-hidden="true">↗</span>}</a>
       ))}
     </nav>
     <div class="mobile-actions">
@@ -265,30 +270,17 @@ const links = conference ? [] : [
     }
 
     .navbar-inner {
-      flex-wrap: wrap;
+      flex-wrap: nowrap;
       gap: var(--s3);
-      height: auto;
+      height: 68px;
       min-height: 68px;
     }
 
-    .navbar[data-ready] .navbar-inner {
-      height: 68px;
-    }
-
-    .navbar-links {
-      flex-wrap: wrap;
-      gap: 8px 20px;
-    }
-
-    .navbar[data-ready] .navbar-inner {
-      flex-wrap: nowrap;
-    }
-
-    .navbar[data-ready] :is(.navbar-links, .navbar-actions) {
+    .navbar :is(.navbar-links, .navbar-actions) {
       display: none;
     }
 
-    .navbar[data-ready] .nav-toggle {
+    .navbar .nav-toggle {
       display: flex;
       margin-left: auto;
     }

@@ -1,0 +1,331 @@
+---
+interface PhotoItem {
+  src: string;
+  alt: string;
+  tilt: string;
+  drop: number;
+}
+
+const PHOTO_ALBUM_URL = 'https://photos.google.com/share/AF1QipNuFAKizi3x5OawhfSrUJvhiczDrFpWHGOBPGC-PfydUuIfz9hZeto7u7bSqyS5gA?key=clZLeUNReWtrNG1RSE5FOEJVVjFTbnNnMXZWQWNB';
+
+const DEVCON_2026_PHOTOS: PhotoItem[] = [
+  { src: '/images/devcon26/moments/moment-01.webp', alt: 'DevCon26 attendees and speakers group photo', tilt: '-2.4deg', drop: 18 },
+  { src: '/images/devcon26/moments/moment-02.webp', alt: 'Speaker presenting to a packed hall at DevCon26', tilt: '1.9deg', drop: 44 },
+  { src: '/images/devcon26/moments/moment-03.webp', alt: 'Speaker on stage at DevCon26', tilt: '-1.5deg', drop: 24 },
+  { src: '/images/devcon26/moments/moment-04.webp', alt: 'Presenter delivering a talk from the podium', tilt: '2.3deg', drop: 38 },
+  { src: '/images/devcon26/moments/moment-05.webp', alt: 'Volunteers and attendees at check-in', tilt: '-2.1deg', drop: 16 },
+  { src: '/images/devcon26/moments/moment-06.webp', alt: 'Attendees collaborating between sessions', tilt: '1.6deg', drop: 46 },
+  { src: '/images/devcon26/moments/moment-07.webp', alt: 'Audience listening during a session', tilt: '-2.5deg', drop: 26 },
+  { src: '/images/devcon26/moments/moment-08.webp', alt: 'Developers talking during a break', tilt: '2.0deg', drop: 18 },
+  { src: '/images/devcon26/moments/moment-09.webp', alt: 'Audience following a DevCon26 talk', tilt: '-1.4deg', drop: 42 },
+  { src: '/images/devcon26/moments/moment-10.webp', alt: 'Attendee smiling in front of the DevCon26 screen', tilt: '2.2deg', drop: 22 },
+  { src: '/images/devcon26/moments/moment-11.webp', alt: 'DevCon26 community moment', tilt: '-2.2deg', drop: 40 },
+  { src: '/images/devcon26/moments/moment-12.webp', alt: 'Session highlight at DevCon26', tilt: '1.8deg', drop: 16 },
+  { src: '/images/devcon26/moments/moment-13.webp', alt: 'Speaker addressing DevCon26 attendees', tilt: '-1.6deg', drop: 34 },
+  { src: '/images/devcon26/moments/moment-14.webp', alt: 'Engaged audience at DevCon26', tilt: '2.1deg', drop: 20 },
+  { src: '/images/devcon26/moments/moment-15.webp', alt: 'Attendees gathered during DevCon26', tilt: '-2.3deg', drop: 46 },
+  { src: '/images/devcon26/moments/moment-16.webp', alt: 'DevCon26 networking and hallway track', tilt: '1.7deg', drop: 24 },
+];
+
+// Repeat once for a seamless infinite clothesline marquee.
+const trackPhotos = [...DEVCON_2026_PHOTOS, ...DEVCON_2026_PHOTOS];
+---
+
+<section class="edition-section photo-line-section" data-photo-line-section hidden aria-labelledby="moments-heading">
+  <header class="photo-line-header">
+    <div>
+      <p class="photo-line-eyebrow">Moments</p>
+      <h2 id="moments-heading" class="photo-line-title">Highlights from DevCon26</h2>
+    </div>
+    <a
+      class="photo-album-link"
+      href={PHOTO_ALBUM_URL}
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      View all photos <span aria-hidden="true">↗</span>
+    </a>
+  </header>
+
+  <div class="photo-line-viewport">
+    <svg class="photo-line-wire" viewBox="0 0 1440 44" preserveAspectRatio="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="photo-wire-grad" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stop-color="#111111" stop-opacity="0.06" />
+          <stop offset="16%" stop-color="#111111" stop-opacity="0.24" />
+          <stop offset="84%" stop-color="#111111" stop-opacity="0.24" />
+          <stop offset="100%" stop-color="#111111" stop-opacity="0.06" />
+        </linearGradient>
+      </defs>
+      <path d="M 0 10 Q 720 38 1440 10" fill="none" stroke="url(#photo-wire-grad)" stroke-width="1.4" />
+    </svg>
+
+    <div class="photo-line-parallax" data-photo-line-parallax>
+      <div class="photo-line-track">
+      {trackPhotos.map((photo, index) => {
+        const isDuplicate = index >= DEVCON_2026_PHOTOS.length;
+        return (
+          <figure
+            class="photo-pin-card"
+            style={`--tilt:${photo.tilt}; --drop:${photo.drop}px;`}
+            aria-hidden={isDuplicate ? 'true' : undefined}
+          >
+            <div class="photo-hanger" aria-hidden="true">
+              <span class="photo-knot"></span>
+              <span class="photo-string"></span>
+              <span class="photo-clip"></span>
+            </div>
+            <div class="photo-print">
+              <div class="photo-frame">
+                <img
+                  src={photo.src}
+                  alt={isDuplicate ? '' : photo.alt}
+                  width="560"
+                  height="373"
+                  loading={index < 6 ? 'eager' : 'lazy'}
+                  decoding="async"
+                />
+              </div>
+            </div>
+          </figure>
+        );
+      })}
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+  function syncPhotoLineVisibility(yearOverride?: number) {
+    const section = document.querySelector<HTMLElement>('[data-photo-line-section]');
+    if (!section) return;
+
+    const match = /^\/devcon\/(\d{4})\/?$/.exec(window.location.pathname);
+    const year = yearOverride
+      ?? (match ? Number(match[1]) : Number(new URLSearchParams(window.location.search).get('year') || 2026));
+    section.hidden = year !== 2026;
+  }
+
+  syncPhotoLineVisibility();
+  window.addEventListener('devcon:year-changed', (event) => {
+    const custom = event as CustomEvent<{ year?: number }>;
+    syncPhotoLineVisibility(custom.detail?.year);
+  });
+</script>
+
+<style>
+  .photo-line-section[hidden] {
+    display: none !important;
+  }
+
+  .photo-line-section {
+    margin-top: clamp(2rem, 4vw, 3rem);
+  }
+
+  .photo-line-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 0.75rem 1.5rem;
+    margin-bottom: 1rem;
+  }
+
+  .photo-line-eyebrow {
+    margin: 0;
+    color: var(--pink);
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .photo-line-title {
+    margin: 0.25rem 0 0;
+    color: var(--text);
+    font-family: var(--font-display);
+    font-size: clamp(1.4rem, 2.5vw, 1.85rem);
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    line-height: 1.15;
+  }
+
+  .photo-album-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    min-height: 40px;
+    padding: 0.45rem 0.9rem;
+    border: 1px solid var(--border-light);
+    border-radius: 10px;
+    background: var(--bg-white);
+    color: var(--text);
+    font-size: 0.875rem;
+    font-weight: 600;
+    text-decoration: none;
+    transition: background-color 140ms ease, border-color 140ms ease;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .photo-album-link:hover {
+      background: var(--bg);
+      border-color: rgb(17 17 17 / 0.28);
+    }
+  }
+
+  .photo-album-link:focus-visible {
+    outline: 3px solid var(--pink);
+    outline-offset: 3px;
+  }
+
+  .photo-line-viewport {
+    position: relative;
+    overflow: hidden;
+    padding: 0.5rem 0 1.75rem;
+    width: 100%;
+    margin-inline: 0;
+    -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 7%, #000 93%, transparent 100%);
+    mask-image: linear-gradient(to right, transparent 0%, #000 7%, #000 93%, transparent 100%);
+  }
+
+  .photo-line-wire {
+    position: absolute;
+    top: 4px;
+    left: 0;
+    width: 100%;
+    height: 44px;
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  .photo-line-parallax {
+    position: relative;
+    z-index: 2;
+    will-change: transform;
+  }
+
+  .photo-line-viewport.is-offscreen .photo-line-track {
+    animation-play-state: paused;
+  }
+
+  .photo-line-track {
+    display: flex;
+    align-items: flex-start;
+    width: max-content;
+    gap: clamp(1rem, 2vw, 1.65rem);
+    padding-left: clamp(1rem, 2vw, 1.65rem);
+    animation: clothesline-drift 72s linear infinite;
+    will-change: transform;
+  }
+
+  @keyframes clothesline-drift {
+    from {
+      transform: translate3d(0, 0, 0);
+    }
+
+    to {
+      transform: translate3d(-50%, 0, 0);
+    }
+  }
+
+  .photo-pin-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    flex-shrink: 0;
+    margin: 0;
+    width: clamp(195px, 19vw, 245px);
+    transform-origin: 50% 6px;
+    transform: rotate(var(--tilt, 0deg));
+    pointer-events: none;
+  }
+
+  .photo-hanger {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .photo-knot {
+    width: 6px;
+    height: 6px;
+    margin-top: 10px;
+    border-radius: 999px;
+    background: rgb(17 17 17 / 0.24);
+    box-shadow: 0 0 0 2px rgb(255 255 255 / 0.85);
+  }
+
+  .photo-string {
+    width: 1px;
+    height: var(--drop, 24px);
+    background: rgb(17 17 17 / 0.2);
+  }
+
+  .photo-clip {
+    position: relative;
+    width: 22px;
+    height: 11px;
+    margin-bottom: -5px;
+    border-radius: 6px 6px 2px 2px;
+    background: #eef0f2;
+    border: 1px solid rgb(17 17 17 / 0.08);
+    z-index: 2;
+  }
+
+  .photo-clip::after {
+    content: '';
+    position: absolute;
+    top: 3px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 5px;
+    height: 5px;
+    border-radius: 999px;
+    background: #ffffff;
+    border: 1px solid rgb(17 17 17 / 0.14);
+  }
+
+  .photo-print {
+    width: 100%;
+    padding: 0.2rem;
+    border: 1px solid rgb(17 17 17 / 0.06);
+    border-radius: 11px;
+    background: #ffffff;
+    box-shadow: 0 12px 28px -18px rgb(17 17 17 / 0.2), 0 2px 6px -2px rgb(17 17 17 / 0.05);
+  }
+
+  .photo-frame {
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    overflow: hidden;
+    border-radius: 9px;
+    background: var(--bg);
+  }
+
+  .photo-frame img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center 22%;
+  }
+
+  @media (max-width: 640px) {
+    .photo-line-viewport {
+      -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 3%, #000 97%, transparent 100%);
+      mask-image: linear-gradient(to right, transparent 0%, #000 3%, #000 97%, transparent 100%);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .photo-line-viewport {
+      overflow-x: auto;
+      -webkit-mask-image: none;
+      mask-image: none;
+    }
+
+    .photo-line-track {
+      animation: none;
+    }
+  }
+</style>

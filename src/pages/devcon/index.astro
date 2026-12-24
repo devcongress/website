@@ -1,0 +1,658 @@
+---
+import Base from '../../layouts/Base.astro';
+import {
+  DEFAULT_EMS_API_ORIGIN,
+  FALLBACK_DEVCON_EDITIONS,
+  formatEditionDate,
+  shortEditionName,
+} from '../../lib/devcon-editions';
+
+const apiOrigin = import.meta.env.PUBLIC_DEVCON26_API_ORIGIN?.trim() || DEFAULT_EMS_API_ORIGIN;
+const defaultEdition = FALLBACK_DEVCON_EDITIONS.find((e) => e.status === 'concluded') ?? FALLBACK_DEVCON_EDITIONS[0];
+---
+
+<Base
+  title="DevCon — Annual Conference Editions | DevCongress"
+  description="Explore DevCon by DevCongress — select a year to view speakers, talks, slides, and photos from past editions or see what’s coming next."
+>
+  <main id="main-content" class="devcon-split" data-devcon-hub data-api-origin={apiOrigin}>
+    <div class="split-grid">
+      <div class="split-nav">
+        <header class="split-header">
+          <p class="split-eyebrow">DevCongress Annual Conference</p>
+          <h1 id="devcon-hub-title" class="split-title">
+            Every edition,<br />one home.
+          </h1>
+        </header>
+
+        <div class="edition-list" aria-label="DevCon editions" data-edition-list>
+          {FALLBACK_DEVCON_EDITIONS.map((edition) => {
+            const isConcluded = edition.status === 'concluded';
+            const isComingSoon = edition.status === 'coming_soon';
+            const isActive = edition.year === defaultEdition.year && !isComingSoon;
+            const statusLabel = isConcluded ? 'Concluded' : isComingSoon ? 'Coming soon' : 'Upcoming';
+            const shortName = shortEditionName(edition.year);
+            const summary = isConcluded
+              ? 'Speakers, talks, slide decks, and highlights from Accra Digital Center.'
+              : 'Planning is underway. Date, venue, and call for speakers will be announced soon.';
+
+            if (isComingSoon) {
+              return (
+                <div
+                  class="edition-row edition-row--disabled"
+                  aria-disabled="true"
+                  data-edition-row
+                  data-year={edition.year}
+                >
+                  <div class="edition-row-top">
+                    <span class="edition-row-name">{shortName}</span>
+                    <span class="edition-row-meta">{statusLabel}</span>
+                  </div>
+                </div>
+              );
+            }
+
+            return (
+              <div
+                class:list={['edition-row', 'edition-row--interactive', isActive && 'is-active']}
+                role="button"
+                tabindex="0"
+                aria-pressed={isActive ? 'true' : 'false'}
+                data-edition-row
+                data-year={edition.year}
+              >
+                <div class="edition-row-top">
+                  <span class="edition-row-name">{shortName}</span>
+                  <span class="edition-row-meta">{statusLabel}</span>
+                </div>
+                <div class="edition-row-desc-wrap">
+                  <div class="edition-row-desc-inner">
+                    <p class="edition-row-desc">{summary}</p>
+                    <a href={`/devcon/${edition.year}`} class="edition-row-cta">
+                      <span>View recap</span>
+                      <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                        <path d="M3.5 8H12.5M8.5 4L12.5 8L8.5 12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+                      </svg>
+                    </a>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      <div class="split-stage-wrap">
+        <a
+          href={`/devcon/${defaultEdition.year}`}
+          class="split-stage"
+          data-stage
+          aria-label={`Explore ${shortEditionName(defaultEdition.year)}`}
+        >
+          <div class="stage-photo" data-stage-photo>
+            <img
+              src="/images/devcon26/devcon26-group-photo.jpg"
+              alt="DevCon26 attendees and speakers"
+              loading="eager"
+              decoding="async"
+            />
+          </div>
+          <div class="stage-scrim" aria-hidden="true"></div>
+
+          <div class="stage-caption">
+            <div class="stage-caption-copy">
+              <span class="stage-caption-title" data-stage-title>
+                {shortEditionName(defaultEdition.year)}
+              </span>
+              <span class="stage-caption-meta" data-stage-meta>
+                Accra Digital Center · {formatEditionDate(defaultEdition.provisionalDate, defaultEdition.dateStatus)}
+              </span>
+            </div>
+          </div>
+        </a>
+      </div>
+    </div>
+  </main>
+</Base>
+
+<script>
+  import {
+    DEFAULT_EMS_API_ORIGIN,
+    DEVCON_EDITIONS_RELAY_PATH,
+    EMS_PUBLIC_EDITIONS_PATH,
+    FALLBACK_DEVCON_EDITIONS,
+    formatEditionDate,
+    parsePublicEditionsPayload,
+    shortEditionName,
+    type DevconEditionSummary,
+  } from '../../lib/devcon-editions';
+
+  async function fetchEditions(apiOrigin: string): Promise<DevconEditionSummary[] | null> {
+    const endpoints = [
+      DEVCON_EDITIONS_RELAY_PATH,
+      new URL(EMS_PUBLIC_EDITIONS_PATH, apiOrigin).toString(),
+    ];
+
+    for (const endpoint of endpoints) {
+      try {
+        const response = await fetch(endpoint, { headers: { Accept: 'application/json' } });
+        if (!response.ok) continue;
+        const parsed = parsePublicEditionsPayload(await response.json());
+        if (parsed && parsed.editions.length > 0) return parsed.editions;
+      } catch {
+        // Try next endpoint.
+      }
+    }
+
+    return null;
+  }
+
+  function initDevconSplit() {
+    const root = document.querySelector<HTMLElement>('[data-devcon-hub]');
+    const list = document.querySelector<HTMLElement>('[data-edition-list]');
+    const stage = document.querySelector<HTMLAnchorElement>('[data-stage]');
+    const stageTitle = document.querySelector<HTMLElement>('[data-stage-title]');
+    const stageMeta = document.querySelector<HTMLElement>('[data-stage-meta]');
+
+    if (!root || !list || !stage) return;
+
+    const apiOrigin = root.dataset.apiOrigin || DEFAULT_EMS_API_ORIGIN;
+    const scopeAttr = root.getAttributeNames().find((attr) => attr.startsWith('data-astro-cid-'));
+    const createScoped = <K extends keyof HTMLElementTagNameMap>(tag: K): HTMLElementTagNameMap[K] => {
+      const el = document.createElement(tag);
+      if (scopeAttr) el.setAttribute(scopeAttr, '');
+      return el;
+    };
+
+    let editions: DevconEditionSummary[] = [...FALLBACK_DEVCON_EDITIONS];
+    let activeYear = (editions.find((e) => e.status !== 'coming_soon') ?? editions[0]).year;
+
+    const summaryFor = (edition: DevconEditionSummary) => (
+      edition.status === 'concluded'
+        ? 'Speakers, talks, slide decks, and highlights from Accra Digital Center.'
+        : 'Speakers, schedule, and tickets for the upcoming edition.'
+    );
+
+    const statusLabelFor = (edition: DevconEditionSummary) => (
+      edition.status === 'concluded'
+        ? 'Concluded'
+        : edition.status === 'coming_soon'
+          ? 'Coming soon'
+          : 'Upcoming'
+    );
+
+    const activateEdition = (year: number, animateCard = false) => {
+      const edition = editions.find((e) => e.year === year);
+      if (!edition || edition.status === 'coming_soon') return;
+      const changed = activeYear !== year;
+      activeYear = year;
+
+      const isConcluded = edition.status === 'concluded';
+      const shortName = shortEditionName(edition.year);
+      const dateLabel = formatEditionDate(edition.provisionalDate, edition.dateStatus);
+
+      list.querySelectorAll<HTMLElement>('[data-edition-row]').forEach((row) => {
+        if (row.classList.contains('edition-row--disabled')) return;
+        const isCurrent = Number(row.dataset.year) === year;
+        row.classList.toggle('is-active', isCurrent);
+        row.setAttribute('aria-pressed', isCurrent ? 'true' : 'false');
+      });
+
+      const applyStageContent = () => {
+        stage.href = `/devcon/${edition.year}`;
+        stage.setAttribute('aria-label', `Explore ${shortName}`);
+        if (stageTitle) stageTitle.textContent = shortName;
+        if (stageMeta) {
+          stageMeta.textContent = edition.year === 2026
+            ? `Accra Digital Center · ${dateLabel}`
+            : dateLabel;
+        }
+      };
+
+      const stageCaption = stage.querySelector<HTMLElement>('.stage-caption');
+      const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (animateCard && changed && stageCaption && !reducedMotion) {
+        stageCaption.classList.add('is-swapping');
+        window.setTimeout(() => {
+          applyStageContent();
+          window.requestAnimationFrame(() => {
+            stageCaption.classList.remove('is-swapping');
+          });
+        }, 120);
+      } else {
+        applyStageContent();
+      }
+    };
+
+    const bindRows = () => {
+      list.querySelectorAll<HTMLElement>('[data-edition-row]').forEach((row) => {
+        if (row.classList.contains('edition-row--disabled')) return;
+        const year = Number(row.dataset.year);
+        row.addEventListener('click', (event) => {
+          // Let the explicit "See what happened →" link navigate directly.
+          if ((event.target as HTMLElement | null)?.closest('a')) return;
+          activateEdition(year, true);
+        });
+        row.addEventListener('keydown', (event) => {
+          if (event.key === 'Enter' || event.key === ' ') {
+            if ((event.target as HTMLElement | null)?.closest('a')) return;
+            event.preventDefault();
+            activateEdition(year, true);
+          }
+        });
+      });
+    };
+
+    bindRows();
+    activateEdition(activeYear);
+
+    void fetchEditions(apiOrigin).then((live) => {
+      if (!live || live.length === 0) return;
+      editions = live;
+
+      if (!editions.some((e) => e.year === activeYear && e.status !== 'coming_soon')) {
+        activeYear = (editions.find((e) => e.status !== 'coming_soon') ?? editions[0]).year;
+      }
+
+      const fragment = document.createDocumentFragment();
+      for (const edition of editions) {
+        const isConcluded = edition.status === 'concluded';
+        const isComingSoon = edition.status === 'coming_soon';
+        const isActive = edition.year === activeYear && !isComingSoon;
+
+        if (isComingSoon) {
+          const disabledRow = createScoped('div');
+          disabledRow.className = 'edition-row edition-row--disabled';
+          disabledRow.setAttribute('aria-disabled', 'true');
+          disabledRow.dataset.editionRow = '';
+          disabledRow.dataset.year = String(edition.year);
+
+          const top = createScoped('div');
+          top.className = 'edition-row-top';
+
+          const nameEl = createScoped('span');
+          nameEl.className = 'edition-row-name';
+          nameEl.textContent = shortEditionName(edition.year);
+
+          const meta = createScoped('span');
+          meta.className = 'edition-row-meta';
+          meta.textContent = statusLabelFor(edition);
+
+          top.append(nameEl, meta);
+          disabledRow.append(top);
+          fragment.append(disabledRow);
+          continue;
+        }
+
+        const row = createScoped('div');
+        row.className = `edition-row edition-row--interactive${isActive ? ' is-active' : ''}`;
+        row.setAttribute('role', 'button');
+        row.setAttribute('tabindex', '0');
+        row.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+        row.dataset.editionRow = '';
+        row.dataset.year = String(edition.year);
+
+        const top = createScoped('div');
+        top.className = 'edition-row-top';
+
+        const nameEl = createScoped('span');
+        nameEl.className = 'edition-row-name';
+        nameEl.textContent = shortEditionName(edition.year);
+
+        const meta = createScoped('span');
+        meta.className = 'edition-row-meta';
+        meta.textContent = statusLabelFor(edition);
+
+        top.append(nameEl, meta);
+
+        const descWrap = createScoped('div');
+        descWrap.className = 'edition-row-desc-wrap';
+
+        const descInner = createScoped('div');
+        descInner.className = 'edition-row-desc-inner';
+
+        const desc = createScoped('p');
+        desc.className = 'edition-row-desc';
+        desc.textContent = summaryFor(edition);
+
+        const cta = createScoped('a');
+        cta.href = `/devcon/${edition.year}`;
+        cta.className = 'edition-row-cta';
+        const ctaLabel = createScoped('span');
+        ctaLabel.textContent = isConcluded ? 'View recap' : `Open ${shortEditionName(edition.year)}`;
+        const ctaSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        ctaSvg.setAttribute('viewBox', '0 0 16 16');
+        ctaSvg.setAttribute('fill', 'none');
+        ctaSvg.setAttribute('aria-hidden', 'true');
+        if (scopeAttr) ctaSvg.setAttribute(scopeAttr, '');
+        const ctaPath = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        ctaPath.setAttribute('d', 'M3.5 8H12.5M8.5 4L12.5 8L8.5 12');
+        ctaPath.setAttribute('stroke', 'currentColor');
+        ctaPath.setAttribute('stroke-width', '1.6');
+        ctaPath.setAttribute('stroke-linecap', 'round');
+        ctaPath.setAttribute('stroke-linejoin', 'round');
+        ctaSvg.append(ctaPath);
+        cta.append(ctaLabel, ctaSvg);
+
+        descInner.append(desc, cta);
+        descWrap.append(descInner);
+        row.append(top, descWrap);
+        fragment.append(row);
+      }
+
+      list.replaceChildren(fragment);
+      bindRows();
+      activateEdition(activeYear);
+    });
+  }
+
+  initDevconSplit();
+</script>
+
+<style>
+  .devcon-split {
+    width: min(100% - 48px, 1140px);
+    margin: 0 auto;
+    padding: clamp(2.5rem, 6vw, 4.75rem) 0 clamp(4rem, 8vw, 6rem);
+  }
+
+  .split-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 0.88fr) minmax(0, 1.12fr);
+    align-items: center;
+    gap: clamp(2rem, 5vw, 4.5rem);
+  }
+
+  .split-nav {
+    display: flex;
+    flex-direction: column;
+    gap: clamp(1.75rem, 3.5vw, 2.5rem);
+  }
+
+  .split-eyebrow {
+    margin: 0 0 0.7rem;
+    color: var(--pink);
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .split-title {
+    margin: 0;
+    color: var(--text);
+    font-family: var(--font-display);
+    font-size: clamp(2.25rem, 4.5vw, 3.25rem);
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    line-height: 1.06;
+  }
+
+  .edition-list {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .edition-row {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    padding: 1.15rem 1.25rem;
+    border-radius: 0;
+    background: transparent;
+    color: var(--text-mid);
+    transition: background-color 200ms cubic-bezier(0.16, 1, 0.3, 1), color 180ms ease;
+  }
+
+  .edition-row + .edition-row {
+    border-top: 1px solid rgb(17 17 17 / 0.08);
+  }
+
+  .edition-row.is-active,
+  .edition-row.is-active + .edition-row {
+    border-top-color: transparent;
+  }
+
+  .edition-row--interactive {
+    cursor: pointer;
+  }
+
+  .edition-row--interactive.is-active {
+    background: rgb(17 17 17 / 0.045);
+    color: var(--text);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .edition-row--interactive:not(.is-active):hover {
+      background: rgb(17 17 17 / 0.025);
+      color: var(--text);
+    }
+  }
+
+  .edition-row--disabled {
+    cursor: default;
+    user-select: none;
+    color: var(--text-muted);
+  }
+
+  .edition-row-top {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+
+  .edition-row-name {
+    font-family: var(--font-display);
+    font-size: 1.125rem;
+    font-weight: 700;
+  }
+
+  .edition-row--disabled .edition-row-name {
+    font-weight: 600;
+    color: var(--text-muted);
+  }
+
+  .edition-row-meta {
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: var(--text-muted);
+  }
+
+  .edition-row--interactive.is-active .edition-row-meta {
+    color: var(--text-mid);
+  }
+
+  .edition-row-desc-wrap {
+    display: grid;
+    grid-template-rows: 0fr;
+    opacity: 0;
+    transition: grid-template-rows 240ms cubic-bezier(0.16, 1, 0.3, 1), opacity 200ms ease;
+  }
+
+  .edition-row.is-active .edition-row-desc-wrap {
+    grid-template-rows: 1fr;
+    opacity: 1;
+  }
+
+  .edition-row-desc-inner {
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.85rem;
+  }
+
+  .edition-row-desc {
+    margin: 0.2rem 0 0;
+    font-size: 0.9375rem;
+    line-height: 1.55;
+    color: var(--text-mid);
+  }
+
+  .edition-row-cta {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--pink);
+    text-decoration: none;
+    transition: opacity 140ms ease, transform 120ms cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  .edition-row-cta:active {
+    transform: scale(0.97);
+  }
+
+  .edition-row-cta svg {
+    block-size: 1cap;
+    inline-size: auto;
+    flex-shrink: 0;
+    transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .edition-row-cta:hover {
+      opacity: 0.85;
+    }
+
+    .edition-row-cta:hover svg {
+      transform: translateX(3px);
+    }
+  }
+
+  .edition-row:focus-visible,
+  .edition-row-cta:focus-visible {
+    outline: 2.5px solid var(--pink);
+    outline-offset: 2px;
+  }
+
+  /* Clean visual photo stage */
+  .split-stage-wrap {
+    min-width: 0;
+  }
+
+  .split-stage {
+    position: relative;
+    display: flex;
+    align-items: flex-end;
+    aspect-ratio: 1.08 / 1;
+    width: 100%;
+    padding: clamp(1.35rem, 2.5vw, 2rem);
+    border-radius: 20px;
+    overflow: hidden;
+    text-decoration: none;
+    background: #141414;
+    box-shadow: 0 24px 60px -30px rgb(17 17 17 / 0.28);
+    transition: transform 240ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .split-stage:hover {
+      transform: translateY(-2px);
+    }
+
+    .split-stage:hover .stage-photo img {
+      transform: scale(1.03);
+    }
+  }
+
+  .split-stage:focus-visible {
+    outline: 3px solid var(--pink);
+    outline-offset: 4px;
+  }
+
+  .stage-photo {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+
+  .stage-photo img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center 40%;
+    display: block;
+    transition: transform 360ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .stage-scrim {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(180deg, transparent 48%, rgb(17 17 17 / 0.78) 100%);
+  }
+
+  .stage-caption {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 0.75rem 1rem;
+    width: 100%;
+    color: #ffffff;
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+    transition: opacity 200ms cubic-bezier(0.16, 1, 0.3, 1), transform 240ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .stage-caption.is-swapping {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+    transition: opacity 110ms ease-out, transform 110ms ease-out;
+  }
+
+  .stage-caption-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    min-width: 0;
+  }
+
+  .stage-caption-title {
+    font-family: var(--font-display);
+    font-size: 1.35rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+  }
+
+  .stage-caption-meta {
+    font-size: 0.85rem;
+    font-weight: 500;
+    color: rgb(255 255 255 / 0.8);
+  }
+
+  @media (max-width: 860px) {
+    .split-grid {
+      grid-template-columns: 1fr;
+    }
+
+    .split-stage {
+      aspect-ratio: 4 / 3;
+    }
+  }
+
+  @media (max-width: 640px) {
+    .devcon-split {
+      width: min(100% - 32px, 1140px);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .edition-row,
+    .edition-row-desc-wrap,
+    .edition-row-cta,
+    .edition-row-cta span,
+    .split-stage,
+    .stage-photo img,
+    .stage-caption {
+      transition: none;
+    }
+  }
+</style>

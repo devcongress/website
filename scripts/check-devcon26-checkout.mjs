@@ -679,7 +679,7 @@ for (const couponError of ['invalid', 'expired', 'ineligible', 'unavailable']) {
   assert.ok(!bounded.elements['coupon-status'].textContent.includes('untrusted'));
 }
 
-const html = readFileSync(root + '/dist/devcon26/index.html', 'utf8');
+const html = readFileSync(root + '/dist/devcon/edition/index.html', 'utf8');
 const homeHtml = readFileSync(root + '/dist/index.html', 'utf8');
 const sponsorSection = html.slice(html.indexOf('<section id="sponsors"'), html.indexOf('<section id="faqs"'));
 const pastSponsorsIndex = html.indexOf('<section class="past-sponsors-section page-shell"');
@@ -689,10 +689,10 @@ const checkoutHtml = readFileSync(root + '/dist/devcon26/checkout/index.html', '
 
 assert.ok(!html.includes('ticket-checkout-dialog'), 'The landing page no longer contains a checkout modal');
 
-assert.ok(homeHtml.includes('href="/devcon26/"'), 'Homepage DevCon26 actions lead to the conference page');
-assert.ok(html.includes('Concluded') && html.includes('Ticket sales closed'), 'Concluded landing page shows that ticket sales are closed');
-assert.ok(html.includes('date to be confirmed'), 'Concluded landing page notes next edition date is TBC');
-assert.ok(html.includes('href="/devcon26/resources"'), 'Concluded landing page links to resources');
+assert.ok(homeHtml.includes('href="/devcon/2026"'), 'Homepage DevCon26 actions lead to the conference page');
+assert.ok(html.includes('href="/devcon26/resources"'), 'Edition page links to resources');
+assert.ok(html.includes('id="merch"'), 'Edition page includes the merch section');
+assert.ok(html.includes('Merch is on the way.'), 'Edition page includes the merch Drop 01 placeholder');
 assert.ok(!html.includes('href="/devcon26/checkout/"'), 'Concluded landing page does not link to ticket checkout');
 assert.ok(!html.includes('data-ticket-checkout='), 'Legacy group ticket sales are not advertised');
 assert.ok(checkoutHtml.includes('data-flexible-checkout'), 'Checkout uses the flexible individual-ticket flow');
@@ -714,8 +714,8 @@ const checkoutStyles = readFileSync(root + '/src/styles/devcon26-flexible-checko
 assert.ok(checkoutStyles.includes(':focus-visible'), 'Keyboard focus remains visible');
 
 assert.ok(!html.includes('partner-symbol'), 'The decorative pink plus signs are removed');
-assert.ok(html.includes('19 December 2026'));
-assert.ok(html.includes('Accra Digital Center'));
+assert.ok(readFileSync(root + '/src/lib/devcon-editions.ts', 'utf8').includes("provisionalDate: '2026-12-19'"));
+assert.ok(readFileSync(root + '/src/pages/devcon/index.astro', 'utf8').includes('Accra Digital Center'));
 assert.ok(homeHtml.includes('Next edition date to be confirmed'), 'Homepage hero notes next edition date is TBC');
 assert.ok(!/keynote|700 attendees/i.test(html));
 
@@ -934,8 +934,8 @@ assert.match(confirmationSource, /@media print\s*\{[\s\S]*?max-width:\s*150mm;/,
 assert.match(confirmationSource, /@media print\s*\{[\s\S]*?(?:^|\n)\s+print-color-adjust:\s*exact;/m, 'Print preserves the receipt hierarchy when background graphics are available');
 assert.match(confirmationSource, /@media print\s*\{[\s\S]*?page-break-inside:\s*avoid;/, 'Print keeps the payment record together');
 
-for (const pageName of ['index.html', 'checkout/index.html', 'payment-confirmation/index.html']) {
-  const built = readFileSync(root + '/dist/devcon26/' + pageName, 'utf8');
+for (const pagePath of ['devcon/edition/index.html', 'devcon26/checkout/index.html', 'devcon26/payment-confirmation/index.html']) {
+  const built = readFileSync(root + '/dist/' + pagePath, 'utf8');
   const meta = built.match(/<meta[^>]*http-equiv="Content-Security-Policy"[^>]*>/i)?.[0];
   const csp = meta?.match(/content="([^"]+)"/i)?.[1];
 

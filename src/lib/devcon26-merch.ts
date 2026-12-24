@@ -101,7 +101,7 @@ export function safeMerchImageUrl(raw: unknown): string | null {
   const trimmed = raw.trim();
 
   if (!trimmed) return null;
-  if (trimmed.startsWith('/devcon26/api/merch/')) return trimmed;
+  if (trimmed.startsWith('/devcon26/api/merch/') || trimmed.startsWith('/devcon/api/')) return trimmed;
 
   try {
     const parsed = new URL(trimmed);

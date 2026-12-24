@@ -1,0 +1,158 @@
+---
+import Base from '../layouts/Base.astro';
+---
+
+<Base
+  title="404 — Route not found | DevCongress"
+  description="This page may have moved or been archived. Head back home to explore DevCongress, meetups, events, and DevCon."
+  showFooter={false}
+  noindex={true}
+>
+  <main id="main-content" class="not-found-page">
+    <section class="not-found-inner" aria-labelledby="not-found-title">
+      <div class="not-found-mark" aria-hidden="true">
+        <span class="mark-word">dev:congress</span><span class="mark-brace">{'{'}</span><span class="mark-gap">404</span><span class="mark-brace">{'};'}</span>
+      </div>
+
+      <h1 id="not-found-title" class="not-found-title">
+        Nothing lives at this route.
+      </h1>
+      <p class="not-found-copy">
+        It might have moved, been renamed, or never shipped. Head back home to catch up with the community, upcoming meetups, and DevCon.
+      </p>
+
+      <a class="btn btn-primary not-found-btn" href="/">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <path d="M13 8H3m0 0 4.25-4.25M3 8l4.25 4.25" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+        Back to home
+      </a>
+
+      <nav class="not-found-links" aria-label="Quick links">
+        <a href="/events/">Events &amp; meetups</a>
+        <span aria-hidden="true">·</span>
+        <a href="/devcon/">DevCon</a>
+        <span aria-hidden="true">·</span>
+        <a href="/donate/">Support</a>
+      </nav>
+    </section>
+  </main>
+</Base>
+
+<style>
+  .not-found-page {
+    display: grid;
+    place-items: center;
+    min-height: calc(100svh - 84px);
+    width: min(100% - 48px, 680px);
+    margin: 0 auto;
+    padding: clamp(2.5rem, 8vh, 5rem) 0;
+  }
+
+  .not-found-inner {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+  }
+
+  .not-found-mark {
+    display: inline-flex;
+    align-items: baseline;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: clamp(1.75rem, 5.2vw, 2.85rem);
+    font-weight: 700;
+    letter-spacing: -0.04em;
+    line-height: 1.1;
+    margin-bottom: 1.5rem;
+    user-select: none;
+  }
+
+  .mark-word {
+    color: var(--text);
+  }
+
+  .mark-brace {
+    color: var(--text-muted);
+  }
+
+  .mark-gap {
+    display: inline-block;
+    margin-inline: 0.14em;
+    padding: 0.06em 0.3em;
+    border-radius: 8px;
+    background: var(--yellow);
+    color: var(--black);
+    transform: rotate(-3deg);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .not-found-title {
+    margin: 0;
+    color: var(--text);
+    font-family: var(--font-display);
+    font-size: clamp(1.85rem, 4vw, 2.5rem);
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    line-height: 1.12;
+    text-wrap: balance;
+  }
+
+  .not-found-copy {
+    max-width: 28rem;
+    margin: 0.75rem 0 0;
+    color: var(--text-mid);
+    font-size: 0.98rem;
+    line-height: 1.6;
+  }
+
+  .not-found-btn {
+    margin-top: 1.85rem;
+    min-height: 46px;
+  }
+
+  .not-found-btn:focus-visible {
+    outline: 3px solid var(--pink);
+    outline-offset: 4px;
+  }
+
+  .not-found-links {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem 0.75rem;
+    margin-top: 1.35rem;
+    color: var(--text-muted);
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+
+  .not-found-links a {
+    color: var(--text-mid);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .not-found-links a:hover {
+    color: var(--pink);
+  }
+
+  .not-found-links a:focus-visible {
+    outline: 2px solid var(--pink);
+    outline-offset: 3px;
+    border-radius: 4px;
+  }
+
+  @media (max-width: 640px) {
+    .not-found-page {
+      width: min(100% - 32px, 680px);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .not-found-btn {
+      transition: none;
+    }
+  }
+</style>

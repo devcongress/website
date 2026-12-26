@@ -7,6 +7,7 @@ export const MERCH_CHECKOUT_VERIFY_RELAY_PATH = '/devcon26/api/merch/checkout/ve
 export const MERCH_LAST_REF_SESSION_KEY = 'devcon26_merch_last_ref';
 export const DEFAULT_PROCESSING_FEE_RATE_BPS = 195;
 export const DEFAULT_EMS_API_ORIGIN = 'https://em.devcongress.org';
+export const DEFAULT_MERCH_PICKUP_LOCATION = 'Accra Digital Center';
 
 const ITEM_ID_PATTERN = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 const VERSION_PATTERN = /^[A-Za-z0-9_-]{16}$/;
@@ -30,6 +31,7 @@ export interface Devcon26MerchItem {
 
 export interface Devcon26MerchPayload {
   visible: boolean;
+  pickupLocation: string;
   updatedAt: string | null;
   paymentMode: MerchPaymentMode;
   processingFeeRateBasisPoints: number;
@@ -118,6 +120,7 @@ export function safeMerchImageUrl(raw: unknown): string | null {
 function emptyMerchPayload(visible: boolean): Devcon26MerchPayload {
   return {
     visible,
+    pickupLocation: DEFAULT_MERCH_PICKUP_LOCATION,
     updatedAt: null,
     paymentMode: 'test',
     processingFeeRateBasisPoints: DEFAULT_PROCESSING_FEE_RATE_BPS,
@@ -196,6 +199,9 @@ export function parseMerchPayload(value: unknown, useSameOriginRelay = false): D
 
   return {
     visible: candidate.visible,
+    pickupLocation: typeof candidate.pickupLocation === 'string' && candidate.pickupLocation.trim()
+      ? candidate.pickupLocation.trim()
+      : DEFAULT_MERCH_PICKUP_LOCATION,
     updatedAt: typeof candidate.updatedAt === 'string' ? candidate.updatedAt : null,
     paymentMode,
     processingFeeRateBasisPoints,

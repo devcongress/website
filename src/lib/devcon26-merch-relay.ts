@@ -76,6 +76,7 @@ export async function serveDevcon26Merch(request: Request): Promise<Response> {
         {
           year: 2026,
           visible: parsed.visible,
+          pickupLocation: parsed.pickupLocation,
           updatedAt: parsed.updatedAt,
           paymentMode: parsed.paymentMode,
           processingFeeRateBasisPoints: parsed.processingFeeRateBasisPoints,

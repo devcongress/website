@@ -80,6 +80,11 @@ function createPlaceholderSvg(kind: 'shirt' | 'tote'): SVGSVGElement {
 
 export function initializeMerchCheckout(page: HTMLElement): void {
   const apiOrigin = page.dataset.apiOrigin || DEFAULT_EMS_API_ORIGIN;
+  const backLink = page.querySelector<HTMLAnchorElement>('[data-back-link]');
+  const leaveModal = document.querySelector<HTMLDialogElement>('[data-leave-modal]');
+  const leaveCancelBtns = leaveModal
+    ? Array.from(leaveModal.querySelectorAll<HTMLButtonElement>('[data-leave-cancel]'))
+    : [];
   const form = page.querySelector<HTMLFormElement>('[data-merch-form]');
   const availability = page.querySelector<HTMLElement>('[data-availability]');
   const availabilityHeading = page.querySelector<HTMLElement>('[data-availability-heading]');
@@ -90,9 +95,24 @@ export function initializeMerchCheckout(page: HTMLElement): void {
   const existingCheckout = page.querySelector<HTMLElement>('[data-existing-checkout]');
   const existingCheckoutLink = page.querySelector<HTMLAnchorElement>('[data-existing-checkout-link]');
   const merchList = page.querySelector<HTMLElement>('[data-merch-list]');
+  const merchHeading = page.querySelector<HTMLElement>('[data-merch-heading]');
+  const merchSubheading = page.querySelector<HTMLElement>('[data-merch-subheading]');
+  const step0Status = page.querySelector<HTMLElement>('[data-step0-status]');
+  const step1Status = page.querySelector<HTMLElement>('[data-step1-status]');
+  const stepSections = Array.from(page.querySelectorAll<HTMLElement>('[data-checkout-step]'));
+  const stepLinks = Array.from(page.querySelectorAll<HTMLButtonElement>('[data-step-link]'));
+  const mobileStepName = page.querySelector<HTMLElement>('[data-mobile-step-name]');
+  const mobileStepCount = page.querySelector<HTMLElement>('[data-mobile-step-count]');
+  const mobileProgressBars = Array.from(page.querySelectorAll<HTMLElement>('.mobile-progress-track i'));
   const nameInput = page.querySelector<HTMLInputElement>('[data-buyer-name]');
   const emailInput = page.querySelector<HTMLInputElement>('[data-buyer-email]');
   const phoneInput = page.querySelector<HTMLInputElement>('[data-buyer-phone]');
+  const whatsappSameToggle = page.querySelector<HTMLInputElement>('[data-whatsapp-same]');
+  const whatsappField = page.querySelector<HTMLElement>('[data-whatsapp-field]');
+  const whatsappInput = page.querySelector<HTMLInputElement>('[data-buyer-whatsapp]');
+  const fulfillmentInputs = Array.from(page.querySelectorAll<HTMLInputElement>('[data-fulfillment-method]'));
+  const courierNote = page.querySelector<HTMLElement>('[data-courier-note]');
+  const pickupLocationEls = Array.from(page.querySelectorAll<HTMLElement>('[data-pickup-location]'));
   const statusEl = page.querySelector<HTMLElement>('[data-status]');
   const payButton = page.querySelector<HTMLButtonElement>('[data-pay]');
   const payLabel = page.querySelector<HTMLElement>('[data-pay-label]');
@@ -128,9 +148,139 @@ export function initializeMerchCheckout(page: HTMLElement): void {
 
   let catalog: Devcon26MerchPayload | null = null;
   let lines: CartLine[] = [];
+  let singleItemMode = false;
+  let currentStep = 0;
+  let maxReachedStep = 0;
+  let fulfillmentMethod: 'pickup' | 'courier' = 'pickup';
   let busy = false;
   let challengeRendered = false;
   let requestKey: string | undefined;
+
+  const STEP_LABELS = ['Merch', 'Pickup or delivery', 'Payment'] as const;
+
+  fulfillmentInputs.forEach((input) => {
+    input.addEventListener('change', () => {
+      if (!input.checked) return;
+      fulfillmentMethod = input.value === 'courier' ? 'courier' : 'pickup';
+      if (courierNote) courierNote.hidden = fulfillmentMethod !== 'courier';
+      invalidateRequestKey();
+    });
+  });
+
+  function setStep(next: number): void {
+    currentStep = Math.max(0, Math.min(2, next));
+    maxReachedStep = Math.max(maxReachedStep, currentStep);
+
+    stepSections.forEach((section) => {
+      section.hidden = Number(section.dataset.checkoutStep) !== currentStep;
+    });
+
+    stepLinks.forEach((link) => {
+      const idx = Number(link.dataset.stepLink);
+      link.disabled = idx > maxReachedStep;
+      if (idx === currentStep) {
+        link.setAttribute('aria-current', 'step');
+      } else {
+        link.removeAttribute('aria-current');
+      }
+    });
+
+    if (mobileStepName) mobileStepName.textContent = STEP_LABELS[currentStep];
+    if (mobileStepCount) mobileStepCount.textContent = `Step ${currentStep + 1} of 3`;
+
+    mobileProgressBars.forEach((bar, idx) => {
+      if (idx === currentStep) bar.dataset.current = 'true';
+      else delete bar.dataset.current;
+      if (idx < currentStep) bar.dataset.complete = 'true';
+      else delete bar.dataset.complete;
+    });
+
+    if (currentStep === 2) {
+      renderTurnstile();
+    }
+  }
+
+  function validateStep0(): boolean {
+    if (selectedLines().length === 0) {
+      if (step0Status) {
+        step0Status.textContent = 'Select at least one item before continuing.';
+        step0Status.hidden = false;
+      }
+      return false;
+    }
+
+    if (step0Status) step0Status.hidden = true;
+    return true;
+  }
+
+  function validateStep1(): boolean {
+    const buyerName = nameInput.value.trim();
+    const buyerEmail = emailInput.value.trim().toLowerCase();
+    const buyerPhone = phoneInput.value.trim();
+    const useSameWhatsapp = whatsappSameToggle ? whatsappSameToggle.checked : true;
+    const buyerWhatsapp = useSameWhatsapp ? buyerPhone : (whatsappInput?.value.trim() ?? '');
+
+    if (buyerName.length < 2) {
+      if (step1Status) {
+        step1Status.textContent = 'Enter your full name for venue pickup.';
+        step1Status.hidden = false;
+      }
+      nameInput.focus();
+      return false;
+    }
+
+    if (!EMAIL_PATTERN.test(buyerEmail)) {
+      if (step1Status) {
+        step1Status.textContent = 'Enter a valid email address for your receipt and pickup code.';
+        step1Status.hidden = false;
+      }
+      emailInput.focus();
+      return false;
+    }
+
+    if (buyerPhone.length < 7) {
+      if (step1Status) {
+        step1Status.textContent = 'Enter a valid phone number so we can reach you at the merch desk if needed.';
+        step1Status.hidden = false;
+      }
+      phoneInput.focus();
+      return false;
+    }
+
+    if (!useSameWhatsapp && buyerWhatsapp.length < 7) {
+      if (step1Status) {
+        step1Status.textContent = 'Enter a valid WhatsApp number, or check “Same number for WhatsApp”.';
+        step1Status.hidden = false;
+      }
+      whatsappInput?.focus();
+      return false;
+    }
+
+    if (step1Status) step1Status.hidden = true;
+    return true;
+  }
+
+  stepLinks.forEach((link) => {
+    link.addEventListener('click', () => {
+      const target = Number(link.dataset.stepLink);
+      if (target <= maxReachedStep) setStep(target);
+    });
+  });
+
+  page.querySelectorAll<HTMLButtonElement>('[data-step-next]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const target = Number(btn.dataset.stepNext);
+      if (target === 1 && !validateStep0()) return;
+      if (target === 2 && (!validateStep0() || !validateStep1())) return;
+      setStep(target);
+    });
+  });
+
+  page.querySelectorAll<HTMLButtonElement>('[data-step-back]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      setStep(Number(btn.dataset.stepBack));
+    });
+  });
 
   function invalidateRequestKey(): void {
     requestKey = undefined;
@@ -154,7 +304,7 @@ export function initializeMerchCheckout(page: HTMLElement): void {
   }
 
   function renderTurnstile(): void {
-    if (challengeRendered || layout.hidden) return;
+    if (challengeRendered || layout.hidden || currentStep !== 2) return;
 
     const container = page.querySelector<HTMLElement>('[data-checkout-challenge]');
     const turnstile = (window as unknown as {
@@ -281,13 +431,14 @@ export function initializeMerchCheckout(page: HTMLElement): void {
       const qtyControl = document.createElement('div');
       qtyControl.className = 'quantity-control merch-qty-control';
 
+      const minQty = singleItemMode ? 1 : 0;
       const dec = document.createElement('button');
       dec.type = 'button';
       dec.textContent = '−';
       dec.setAttribute('aria-label', `Decrease quantity for ${line.item.name}`);
-      dec.disabled = busy || line.quantity <= 0;
+      dec.disabled = busy || line.quantity <= minQty;
       dec.addEventListener('click', () => {
-        if (busy || lines[index].quantity <= 0) return;
+        if (busy || lines[index].quantity <= minQty) return;
         lines[index].quantity -= 1;
         invalidateRequestKey();
         renderCatalogItems();
@@ -369,6 +520,8 @@ export function initializeMerchCheckout(page: HTMLElement): void {
     nameInput.disabled = disabled;
     emailInput.disabled = disabled;
     phoneInput.disabled = disabled;
+    if (whatsappSameToggle) whatsappSameToggle.disabled = disabled;
+    if (whatsappInput) whatsappInput.disabled = disabled || Boolean(whatsappSameToggle?.checked);
     payButton.disabled = disabled || selectedLines().length === 0;
   }
 
@@ -396,14 +549,38 @@ export function initializeMerchCheckout(page: HTMLElement): void {
 
     catalog = payload;
 
-    const requestedId = new URLSearchParams(window.location.search).get('item')?.trim() ?? '';
-    const hasRequested = sellable.some((item) => item.id === requestedId);
+    pickupLocationEls.forEach((el) => {
+      el.textContent = payload.pickupLocation;
+    });
 
-    lines = sellable.map((item, idx) => ({
-      item,
-      quantity: hasRequested ? (item.id === requestedId ? 1 : 0) : (idx === 0 ? 1 : 0),
-      size: defaultSizeForItem(item),
-    }));
+    const requestedId = new URLSearchParams(window.location.search).get('item')?.trim() ?? '';
+    const requestedItem = requestedId ? sellable.find((item) => item.id === requestedId) : undefined;
+
+    singleItemMode = Boolean(requestedItem);
+
+    if (requestedItem) {
+      lines = [{
+        item: requestedItem,
+        quantity: 1,
+        size: defaultSizeForItem(requestedItem),
+      }];
+      if (merchHeading) merchHeading.textContent = requestedItem.name;
+      if (merchSubheading) {
+        merchSubheading.textContent = requestedItem.availableSizes.length > 0
+          ? `Choose your size and quantity. Pickup at ${payload.pickupLocation} or buyer-arranged courier.`
+          : `Choose your quantity. Pickup at ${payload.pickupLocation} or buyer-arranged courier.`;
+      }
+    } else {
+      lines = sellable.map((item, idx) => ({
+        item,
+        quantity: idx === 0 ? 1 : 0,
+        size: defaultSizeForItem(item),
+      }));
+      if (merchHeading) merchHeading.textContent = 'Choose your merch';
+      if (merchSubheading) {
+        merchSubheading.textContent = `Select quantities and sizes. Pickup at ${payload.pickupLocation} or buyer-arranged courier.`;
+      }
+    }
 
     if (payload.paymentMode === 'test') {
       modeNotice.textContent = 'Test checkout — no money will be charged. Test merch orders are for verification only.';
@@ -418,16 +595,47 @@ export function initializeMerchCheckout(page: HTMLElement): void {
     statusEl.textContent = 'Complete the human check below, then continue to Paystack.';
     renderCatalogItems();
     updateSummary();
-    renderTurnstile();
+    setStep(0);
   }
 
   nameInput.addEventListener('input', invalidateRequestKey);
   emailInput.addEventListener('input', invalidateRequestKey);
   phoneInput.addEventListener('input', invalidateRequestKey);
+  whatsappInput?.addEventListener('input', invalidateRequestKey);
+  whatsappSameToggle?.addEventListener('change', () => {
+    const same = whatsappSameToggle.checked;
+
+    if (whatsappField) whatsappField.hidden = same;
+    if (whatsappInput) {
+      whatsappInput.disabled = busy || same;
+      whatsappInput.required = !same;
+      if (!same) whatsappInput.focus();
+    }
+    invalidateRequestKey();
+  });
 
   retryButton.addEventListener('click', () => {
     void loadCatalog();
   });
+
+  if (backLink && leaveModal) {
+    backLink.addEventListener('click', (event) => {
+      if (layout.hidden || busy) return;
+      if (typeof leaveModal.showModal !== 'function') return;
+      event.preventDefault();
+      leaveModal.showModal();
+    });
+
+    leaveCancelBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        leaveModal.close();
+      });
+    });
+
+    leaveModal.addEventListener('click', (event) => {
+      if (event.target === leaveModal) leaveModal.close();
+    });
+  }
 
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
@@ -443,6 +651,8 @@ export function initializeMerchCheckout(page: HTMLElement): void {
     const buyerName = nameInput.value.trim();
     const buyerEmail = emailInput.value.trim().toLowerCase();
     const buyerPhone = phoneInput.value.trim();
+    const useSameWhatsapp = whatsappSameToggle ? whatsappSameToggle.checked : true;
+    const buyerWhatsapp = useSameWhatsapp ? buyerPhone : (whatsappInput?.value.trim() ?? '');
 
     if (buyerName.length < 2) {
       statusEl.textContent = 'Enter your full name for venue pickup.';
@@ -499,6 +709,8 @@ export function initializeMerchCheckout(page: HTMLElement): void {
           buyer_name: buyerName,
           buyer_email: buyerEmail,
           buyer_phone: buyerPhone,
+          ...(useSameWhatsapp ? {} : { buyer_whatsapp: buyerWhatsapp }),
+          fulfillment_method: fulfillmentMethod,
           items: active.map((line) => ({
             item_id: line.item.id,
             size: line.size,

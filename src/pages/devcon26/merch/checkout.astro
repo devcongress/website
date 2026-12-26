@@ -22,7 +22,7 @@ const apiOrigin = import.meta.env.PUBLIC_DEVCON26_API_ORIGIN || 'https://em.devc
     data-api-origin={apiOrigin}
   >
     <div class="checkout-shell">
-      <a class="merch-back-link" href="/devcon/2026#merch">
+      <a class="merch-back-link" data-back-link href="/devcon/2026#merch">
         <span aria-hidden="true">←</span> Back to DevCon26 merch
       </a>
 
@@ -50,21 +50,66 @@ const apiOrigin = import.meta.env.PUBLIC_DEVCON26_API_ORIGIN || 'https://em.devc
       <div class="checkout-layout" data-checkout-layout hidden>
         <form class="checkout-form" data-merch-form novalidate>
           <div class="checkout-panel">
-            <section class="form-section" aria-labelledby="merch-select-heading">
+            <div class="checkout-sticky-header">
+              <div class="mobile-checkout-progress" data-mobile-progress aria-label="Checkout progress">
+                <p><strong data-mobile-step-name>Merch</strong><span data-mobile-step-count>Step 1 of 3</span></p>
+                <div class="mobile-progress-track" aria-hidden="true">
+                  <i data-current="true"></i><i></i><i></i>
+                </div>
+              </div>
+              <nav class="checkout-progress" aria-label="Checkout progress">
+                <ol>
+                  <li><button type="button" data-step-link="0" title="Merch" aria-label="Merch" aria-current="step"><span aria-hidden="true">01</span>Merch</button></li>
+                  <li><button type="button" data-step-link="1" title="Pickup details" aria-label="Pickup details" disabled><span aria-hidden="true">02</span>Pickup details</button></li>
+                  <li><button type="button" data-step-link="2" title="Payment" aria-label="Payment" disabled><span aria-hidden="true">03</span>Payment</button></li>
+                </ol>
+              </nav>
+            </div>
+
+            <section class="form-section" data-checkout-step="0" aria-labelledby="merch-select-heading">
               <div class="form-section-heading">
                 <p class="section-kicker"><span aria-hidden="true">01</span> Merch</p>
-                <h2 id="merch-select-heading">Choose your merch</h2>
-                <p>Select quantities and sizes. All orders are picked up at Accra Digital Center.</p>
+                <h2 id="merch-select-heading" data-merch-heading>Choose your merch</h2>
+                <p data-merch-subheading>Select quantities and sizes. All orders are picked up at Accra Digital Center.</p>
               </div>
               <div class="merch-catalog-list" data-merch-list></div>
+              <p class="checkout-status" data-step0-status role="status" aria-live="polite" hidden></p>
+              <div class="step-actions">
+                <button class="primary-action" type="button" data-step-next="1">
+                  Continue to pickup details <span aria-hidden="true">→</span>
+                </button>
+              </div>
             </section>
 
-            <section class="form-section" aria-labelledby="merch-pickup-heading">
+            <section class="form-section" data-checkout-step="1" hidden aria-labelledby="merch-pickup-heading">
               <div class="form-section-heading">
-                <p class="section-kicker"><span aria-hidden="true">02</span> Pickup details</p>
-                <h2 id="merch-pickup-heading">Who is picking this up?</h2>
-                <p>We’ll email your receipt and pickup code, and use your phone number at the merch desk if needed.</p>
+                <p class="section-kicker"><span aria-hidden="true">02</span> Pickup or delivery</p>
+                <h2 id="merch-pickup-heading">How will you receive it?</h2>
+                <p>We’ll email your receipt and pickup code, and use your phone number to coordinate handoff.</p>
               </div>
+
+              <div class="merch-fulfillment-options" role="radiogroup" aria-label="Fulfillment method">
+                <label class="merch-fulfillment-card">
+                  <input type="radio" name="fulfillment_method" value="pickup" checked data-fulfillment-method />
+                  <span class="merch-fulfillment-copy">
+                    <strong>Self pickup</strong>
+                    <small>Collect in person at <span data-pickup-location>Accra Digital Center</span> using your pickup code.</small>
+                  </span>
+                </label>
+
+                <label class="merch-fulfillment-card">
+                  <input type="radio" name="fulfillment_method" value="courier" data-fulfillment-method />
+                  <span class="merch-fulfillment-copy">
+                    <strong>Courier / rider delivery</strong>
+                    <small>Arrange your own rider (Bolt, Yango, Uber, etc.) to pick up from <span data-pickup-location>Accra Digital Center</span> once ready. No delivery fee is charged here.</small>
+                  </span>
+                </label>
+              </div>
+
+              <p class="merch-fulfillment-note" data-courier-note hidden>
+                After payment, wait for our handoff confirmation before dispatching your rider. Share your <strong>name</strong> and <strong>pickup code</strong> with the rider, and we’ll call your phone number when handing over the order.
+              </p>
+
               <div class="buyer-fields">
                 <div class="field">
                   <label for="merch-buyer-name">Full name</label>
@@ -91,22 +136,56 @@ const apiOrigin = import.meta.env.PUBLIC_DEVCON26_API_ORIGIN || 'https://em.devc
                   />
                 </div>
               </div>
-              <div class="field merch-phone-field">
-                <label for="merch-buyer-phone">Phone number</label>
-                <input
-                  id="merch-buyer-phone"
-                  data-buyer-phone
-                  type="tel"
-                  autocomplete="tel"
-                  maxlength="32"
-                  placeholder="+233 ..."
-                  required
-                  disabled
-                />
+              <div class="merch-contact-fields">
+                <div class="buyer-fields merch-phone-row">
+                  <div class="field merch-phone-field">
+                    <label for="merch-buyer-phone">Phone number (for calls)</label>
+                    <input
+                      id="merch-buyer-phone"
+                      data-buyer-phone
+                      type="tel"
+                      autocomplete="tel"
+                      maxlength="32"
+                      placeholder="+233 ..."
+                      required
+                      disabled
+                    />
+                  </div>
+
+                  <div class="field merch-phone-field" data-whatsapp-field hidden>
+                    <label for="merch-buyer-whatsapp">WhatsApp number</label>
+                    <input
+                      id="merch-buyer-whatsapp"
+                      data-buyer-whatsapp
+                      type="tel"
+                      autocomplete="tel"
+                      maxlength="32"
+                      placeholder="+233 ..."
+                      disabled
+                    />
+                  </div>
+                </div>
+
+                <label class="merch-whatsapp-toggle">
+                  <input
+                    type="checkbox"
+                    data-whatsapp-same
+                    checked
+                    disabled
+                  />
+                  <span>Same number for WhatsApp</span>
+                </label>
+              </div>
+              <p class="checkout-status" data-step1-status role="status" aria-live="polite" hidden></p>
+              <div class="step-actions">
+                <button class="step-back" type="button" data-step-back="0"><span aria-hidden="true">←</span> Back</button>
+                <button class="primary-action" type="button" data-step-next="2">
+                  Continue to payment <span aria-hidden="true">→</span>
+                </button>
               </div>
             </section>
 
-            <section class="form-section payment-section" aria-labelledby="merch-payment-heading">
+            <section class="form-section payment-section" data-checkout-step="2" hidden aria-labelledby="merch-payment-heading">
               <div class="form-section-heading">
                 <p class="section-kicker"><span aria-hidden="true">03</span> Payment</p>
                 <h2 id="merch-payment-heading">Pay securely with Paystack</h2>
@@ -127,10 +206,13 @@ const apiOrigin = import.meta.env.PUBLIC_DEVCON26_API_ORIGIN || 'https://em.devc
                 data-sitekey={EVENT_SUBMISSION_TURNSTILE_SITE_KEY}
               ></div>
 
-              <button class="primary-action" data-pay type="submit" disabled>
-                <span data-pay-label>Select an item to pay </span>
-                <span aria-hidden="true">→</span>
-              </button>
+              <div class="step-actions">
+                <button class="step-back" type="button" data-step-back="1"><span aria-hidden="true">←</span> Back</button>
+                <button class="primary-action" data-pay type="submit" disabled>
+                  <span data-pay-label>Select an item to pay </span>
+                  <span aria-hidden="true">→</span>
+                </button>
+              </div>
             </section>
           </div>
         </form>
@@ -147,7 +229,7 @@ const apiOrigin = import.meta.env.PUBLIC_DEVCON26_API_ORIGIN || 'https://em.devc
             </div>
             <div class="summary-body">
               <h2 id="merch-summary-heading">Order summary <span class="ticket-destination">MERCH</span></h2>
-              <p class="summary-venue">Accra Digital Center<br />Saturday, 19 December 2026</p>
+              <p class="summary-venue"><span data-pickup-location>Accra Digital Center</span><br />Pickup or buyer-arranged courier</p>
 
               <ul class="merch-summary-items" data-summary-items></ul>
 
@@ -164,6 +246,27 @@ const apiOrigin = import.meta.env.PUBLIC_DEVCON26_API_ORIGIN || 'https://em.devc
       </div>
     </div>
   </main>
+
+  <dialog class="merch-leave-modal" data-leave-modal aria-labelledby="merch-leave-title">
+    <div class="merch-leave-modal__card">
+      <div class="merch-leave-modal__head">
+        <div>
+          <p class="merch-leave-modal__eyebrow">DevCon26 / Merch</p>
+          <h2 id="merch-leave-title">Leave merch checkout?</h2>
+        </div>
+        <button type="button" class="merch-leave-close" data-leave-cancel aria-label="Close dialog">
+          <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+          </svg>
+        </button>
+      </div>
+      <p class="merch-leave-modal__copy">Your selected merch and details won’t be saved if you go back now.</p>
+      <div class="merch-leave-modal__actions">
+        <a class="merch-leave-btn merch-leave-btn--leave" data-leave-confirm href="/devcon/2026#merch">Leave</a>
+        <button type="button" class="merch-leave-btn merch-leave-btn--stay" data-leave-cancel>Stay on checkout</button>
+      </div>
+    </div>
+  </dialog>
 
   <script is:inline src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
 </Base>
@@ -199,6 +302,165 @@ const apiOrigin = import.meta.env.PUBLIC_DEVCON26_API_ORIGIN || 'https://em.devc
 
     .merch-back-link:hover > span {
       transform: translateX(-3px);
+    }
+  }
+
+  .merch-leave-modal {
+    position: fixed;
+    inset: 0;
+    padding: 16px;
+    border: 0;
+    background: transparent;
+    max-width: min(100% - 24px, 420px);
+    width: 100%;
+    height: fit-content;
+    margin: auto;
+    overflow: visible;
+  }
+
+  .merch-leave-modal::backdrop {
+    background: linear-gradient(180deg, rgba(17, 17, 17, 0.14), rgba(17, 17, 17, 0.2));
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+  }
+
+  .merch-leave-modal__card {
+    display: grid;
+    gap: 14px;
+    padding: 22px 24px 24px;
+    border: 1px solid rgba(17, 17, 17, 0.1);
+    border-radius: 16px;
+    background: #fcfaf5;
+    color: #1c1c1c;
+    box-shadow:
+      0 24px 60px rgba(17, 17, 17, 0.16),
+      0 2px 6px rgba(17, 17, 17, 0.06);
+  }
+
+  .merch-leave-modal__head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .merch-leave-modal__eyebrow {
+    margin: 0 0 4px;
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #c90069;
+  }
+
+  .merch-leave-modal__card h2 {
+    margin: 0;
+    font-family: var(--font-display, inherit);
+    font-size: 1.25rem;
+    font-weight: 700;
+    line-height: 1.2;
+    color: #1c1c1c;
+  }
+
+  .merch-leave-close {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 34px;
+    height: 34px;
+    border: 1px solid rgba(17, 17, 17, 0.12);
+    border-radius: 8px;
+    background: #fff;
+    color: #625f59;
+    cursor: pointer;
+    transition: background-color 140ms cubic-bezier(0.4, 0, 0.2, 1), color 140ms cubic-bezier(0.4, 0, 0.2, 1), transform 120ms cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  .merch-leave-close svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  .merch-leave-modal__copy {
+    margin: 0;
+    font-size: 0.9375rem;
+    line-height: 1.5;
+    color: #5c5952;
+  }
+
+  .merch-leave-modal__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-top: 4px;
+    padding-top: 14px;
+    border-top: 1px solid rgba(17, 17, 17, 0.08);
+  }
+
+  .merch-leave-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 40px;
+    padding: 0 18px;
+    border-radius: 8px;
+    font: inherit;
+    font-size: 0.875rem;
+    font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background-color 150ms cubic-bezier(0.4, 0, 0.2, 1), border-color 150ms cubic-bezier(0.4, 0, 0.2, 1), color 150ms cubic-bezier(0.4, 0, 0.2, 1), transform 120ms cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  .merch-leave-btn:active,
+  .merch-leave-close:active {
+    transform: scale(0.97);
+  }
+
+  .merch-leave-btn:focus-visible,
+  .merch-leave-close:focus-visible {
+    outline: 2px solid #c90069;
+    outline-offset: 2px;
+  }
+
+  .merch-leave-btn--stay {
+    border: 1px solid #c90069;
+    background: #c90069;
+    color: #fff;
+  }
+
+  .merch-leave-btn--leave {
+    border: 1px solid rgba(17, 17, 17, 0.16);
+    background: #fff;
+    color: #4f4c46;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .merch-leave-close:hover {
+      background: #f3f0e7;
+      color: #1c1c1c;
+    }
+
+    .merch-leave-btn--stay:hover {
+      background: #ad005b;
+      border-color: #ad005b;
+    }
+
+    .merch-leave-btn--leave:hover {
+      background: #f3f0e7;
+      border-color: #1c1c1c;
+      color: #1c1c1c;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .merch-leave-btn,
+    .merch-leave-close {
+      transition: none;
     }
   }
 
@@ -354,9 +616,114 @@ const apiOrigin = import.meta.env.PUBLIC_DEVCON26_API_ORIGIN || 'https://em.devc
     font-weight: 600;
   }
 
-  .merch-phone-field {
+  .merch-fulfillment-options {
+    display: grid;
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+
+  .merch-fulfillment-card {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 12px 14px;
+    border: 1px solid var(--checkout-border, #e0ddd4);
+    border-radius: 10px;
+    background: #faf9f6;
+    cursor: pointer;
+    transition: border-color 150ms cubic-bezier(0.4, 0, 0.2, 1), background-color 150ms cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  .merch-fulfillment-card:has(input:checked) {
+    border-color: var(--checkout-action, #c90069);
+    background: var(--checkout-selected, #fff0f7);
+  }
+
+  .merch-fulfillment-card input[type='radio'] {
+    margin-top: 3px;
+    accent-color: var(--checkout-action, #c90069);
+    flex: none;
+  }
+
+  .merch-fulfillment-copy {
+    display: grid;
+    gap: 3px;
+  }
+
+  .merch-fulfillment-copy strong {
+    font-size: 0.9375rem;
+    color: var(--checkout-ink, #1c1c1c);
+  }
+
+  .merch-fulfillment-copy small {
+    font-size: 0.8125rem;
+    line-height: 1.45;
+    color: var(--checkout-muted, #625f59);
+  }
+
+  .merch-fulfillment-note {
+    margin: 0 0 18px;
+    padding: 10px 12px;
+    border-left: 3px solid var(--checkout-action, #c90069);
+    border-radius: 0 8px 8px 0;
+    background: #faf9f6;
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    color: var(--checkout-muted, #625f59);
+  }
+
+  .merch-contact-fields {
+    display: grid;
+    gap: 12px;
     margin-top: 16px;
-    max-width: 320px;
+  }
+
+  .merch-phone-row {
+    margin-top: 0;
+  }
+
+  .merch-phone-field {
+    margin-top: 0;
+    max-width: none;
+  }
+
+  .merch-whatsapp-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    width: fit-content;
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: var(--checkout-ink, #1c1c1c);
+    cursor: pointer;
+  }
+
+  .merch-whatsapp-toggle input[type='checkbox'] {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 18px;
+    height: 18px;
+    flex: none;
+    margin: 0;
+    border: 1.5px solid var(--checkout-border, #cfc9bc);
+    border-radius: 5px;
+    background-color: #fff;
+    background-position: center;
+    background-repeat: no-repeat;
+    background-size: 12px 12px;
+    cursor: pointer;
+    transition: background-color 140ms cubic-bezier(0.4, 0, 0.2, 1), border-color 140ms cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  .merch-whatsapp-toggle input[type='checkbox']:checked {
+    border-color: var(--checkout-action, #c90069);
+    background-color: var(--checkout-action, #c90069);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none'%3E%3Cpath d='M2.5 6.2 5 8.7 9.5 3.3' stroke='%23ffffff' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  }
+
+  .merch-whatsapp-toggle input[type='checkbox']:focus-visible {
+    outline: 2px solid var(--checkout-action, #c90069);
+    outline-offset: 2px;
   }
 
   .merch-provider-card {
@@ -438,7 +805,63 @@ const apiOrigin = import.meta.env.PUBLIC_DEVCON26_API_ORIGIN || 'https://em.devc
       align-self: flex-start;
     }
 
-    .merch-phone-field {
+    .merch-fulfillment-options {
+    display: grid;
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+
+  .merch-fulfillment-card {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 12px 14px;
+    border: 1px solid var(--checkout-border, #e0ddd4);
+    border-radius: 10px;
+    background: #faf9f6;
+    cursor: pointer;
+    transition: border-color 150ms cubic-bezier(0.4, 0, 0.2, 1), background-color 150ms cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  .merch-fulfillment-card:has(input:checked) {
+    border-color: var(--checkout-action, #c90069);
+    background: var(--checkout-selected, #fff0f7);
+  }
+
+  .merch-fulfillment-card input[type='radio'] {
+    margin-top: 3px;
+    accent-color: var(--checkout-action, #c90069);
+    flex: none;
+  }
+
+  .merch-fulfillment-copy {
+    display: grid;
+    gap: 3px;
+  }
+
+  .merch-fulfillment-copy strong {
+    font-size: 0.9375rem;
+    color: var(--checkout-ink, #1c1c1c);
+  }
+
+  .merch-fulfillment-copy small {
+    font-size: 0.8125rem;
+    line-height: 1.45;
+    color: var(--checkout-muted, #625f59);
+  }
+
+  .merch-fulfillment-note {
+    margin: 0 0 18px;
+    padding: 10px 12px;
+    border-left: 3px solid var(--checkout-action, #c90069);
+    border-radius: 0 8px 8px 0;
+    background: #faf9f6;
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    color: var(--checkout-muted, #625f59);
+  }
+
+  .merch-phone-field {
       max-width: none;
     }
   }

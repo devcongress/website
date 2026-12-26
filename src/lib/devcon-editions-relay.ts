@@ -382,6 +382,21 @@ export async function serveDevconEditionMerchImage(
   const url = new URL(request.url);
   const rawVersion = url.searchParams.get('v')?.trim() ?? '';
   const version = PHOTO_VERSION_PATTERN.test(rawVersion) ? rawVersion : '';
+  const cache = typeof caches !== 'undefined' && 'default' in caches
+    ? (caches as unknown as { default: Cache }).default
+    : null;
+  const cacheKey = cache && version ? new Request(url.toString(), { method: 'GET' }) : null;
+
+  if (cache && cacheKey) {
+    try {
+      const hit = await cache.match(cacheKey);
+
+      if (hit) return forMethod(hit, request.method);
+    } catch {
+      // Fall through to origin fetch on cache read errors.
+    }
+  }
+
   const upstreamUrl = new URL(
     `/api/public/annual-conference/${yearParam}/merch/${encodeURIComponent(itemId)}/image`,
     DEFAULT_EMS_API_ORIGIN,
@@ -415,19 +430,26 @@ export async function serveDevconEditionMerchImage(
       return forMethod(new Response(null, { status: 502, headers: { 'Cache-Control': 'no-store' } }), request.method);
     }
 
-    return forMethod(
-      new Response(bytes, {
-        status: 200,
-        headers: {
-          'Content-Type': contentType,
-          'Cache-Control': version
-            ? 'public, max-age=3600, s-maxage=86400, stale-while-revalidate=86400'
-            : 'public, max-age=300, s-maxage=3600, stale-while-revalidate=3600',
-          'X-Content-Type-Options': 'nosniff',
-        },
-      }),
-      request.method,
-    );
+    const response = new Response(bytes, {
+      status: 200,
+      headers: {
+        'Content-Type': contentType,
+        'Cache-Control': version
+          ? 'public, max-age=31536000, immutable'
+          : 'public, max-age=300, s-maxage=3600, stale-while-revalidate=3600',
+        'X-Content-Type-Options': 'nosniff',
+      },
+    });
+
+    if (cache && cacheKey) {
+      try {
+        await cache.put(cacheKey, response.clone());
+      } catch {
+        // Ignore edge cache write failures.
+      }
+    }
+
+    return forMethod(response, request.method);
   } catch {
     return forMethod(new Response(null, { status: 503, headers: { 'Cache-Control': 'no-store' } }), request.method);
   }

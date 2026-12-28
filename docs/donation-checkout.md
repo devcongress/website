@@ -1,9 +1,14 @@
 # Donation checkout
 
-The `/donate/` page replaces PR #61's homepage modal. It uses the same Inttegro
-purchase intent, `@inttegro/js` 0.7.2, hosted fields, payment processing, locale,
-and document/payment-method features. `/support` remains the hosted redirect.
+The `/donate/` page replaces PR #61's homepage modal. It embeds checkout using
+the [`@inttegro/js` version pinned in `package.json`](../package.json). The
+Inttegro purchase intent, hosted fields, payment processing, locale, and
+document/payment-method features are unchanged. `/support` remains the hosted redirect.
 The old presentation environment flag is ignored.
+
+Only the donation page preconnects to the hosted checkout and script origins.
+It preloads the SDK's `INTTEGRO_JS_URL` so the preload and loader use the same
+runtime version.
 
 ## Recovery
 
@@ -28,7 +33,7 @@ contact support, rather than being sent into a potentially duplicate checkout.
 
 The page reuses the website's Bricolage Grotesque/Source Sans 3 fonts, cream palette,
 spacing, responsive layout, and contact information. Hosted fields are rendered in
-an Inttegro-controlled cross-origin iframe. Version 0.7.2 applies DevCongress's
+an Inttegro-controlled cross-origin iframe. The SDK applies DevCongress's
 semantic background, surface, foreground, muted, border, focus, button, input, and
 selection colors, along with the SDK's sans-serif typography and shared 8px radius.
 The website must not proxy or modify the hosted payment runtime; Inttegro continues

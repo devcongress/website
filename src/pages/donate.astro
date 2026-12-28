@@ -1,5 +1,6 @@
 ---
 import { getCollection } from 'astro:content';
+import { INTTEGRO_JS_URL } from '@inttegro/js';
 import Base from '../layouts/Base.astro';
 import CheckoutIcon from '../components/CheckoutIcon.astro';
 
@@ -8,6 +9,11 @@ const hostedCheckout = `https://pages.inttegro.com/buy/${site.inttegro_purchase_
 ---
 
 <Base title="Support DevCongress | Donate" showFooter={false} noindex={true} analytics={false}>
+  <Fragment slot="head">
+    <link rel="preconnect" href="https://pages.inttegro.com" />
+    <link rel="preconnect" href="https://js.inttegro.com" crossorigin="anonymous" />
+    <link rel="preload" href={INTTEGRO_JS_URL} as="script" crossorigin="anonymous" referrerpolicy="origin" />
+  </Fragment>
   <a slot="skip-link" class="skip-link" href="#donation-main">Skip to donation checkout</a>
   <main id="donation-main" class="donation-page" data-donation-page data-purchase-intent-id={site.inttegro_purchase_intent_id}>
     <a class="back-link" href="/#donate"><span aria-hidden="true">←</span> Back to DevCongress</a>

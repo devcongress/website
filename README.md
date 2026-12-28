@@ -113,9 +113,10 @@ separate from these local checks.
 ## Donation checkout presentation
 
 Donation links navigate to `/donate/`, which embeds the existing Inttegro checkout
-using `@inttegro/js` 0.7.3. The purchase intent, payment processing, hosted fields,
-and invoice/receipt features are unchanged. The old presentation flag is no longer
-used; existing `modal` or `redirect` environment values do not change this flow.
+using the [`@inttegro/js` version pinned in `package.json`](package.json).
+The purchase intent, payment processing, hosted fields, and invoice/receipt
+features are unchanged. The old presentation flag is no longer used; existing
+`modal` or `redirect` environment values do not change this flow.
 
 The embedded payment form uses the SDK's semantic appearance controls to carry
 DevCongress's cream, pink, yellow, black, and muted-gray palette into the hosted

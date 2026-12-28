@@ -1,8 +1,9 @@
 # Donation checkout
 
-The `/donate/` page replaces PR #61's homepage modal. It uses the same Inttegro
-purchase intent, `@inttegro/js` 0.7.3, hosted fields, payment processing, locale,
-and document/payment-method features. `/support` remains the hosted redirect.
+The `/donate/` page replaces PR #61's homepage modal. It embeds checkout using
+the [`@inttegro/js` version pinned in `package.json`](../package.json). The
+Inttegro purchase intent, hosted fields, payment processing, locale, and
+document/payment-method features are unchanged. `/support` remains the hosted redirect.
 The old presentation environment flag is ignored.
 
 Only the donation page preconnects to the hosted checkout and script origins.
